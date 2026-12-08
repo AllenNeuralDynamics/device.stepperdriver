@@ -1,6 +1,10 @@
-# Visual studio files
-.vs
-.suo
-.nuget
-bin
-obj
+.vs/
+.vscode/
+/artifacts/
+**/.bonsai/Settings/
+**/.bonsai/Packages/
+**/.bonsai/Bonsai.exe*
+
+# Build outputs
+bin/
+obj/

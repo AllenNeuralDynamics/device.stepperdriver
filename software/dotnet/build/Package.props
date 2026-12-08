@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <PackageTags>Harp StepperDriver</PackageTags>
+    <!-- ANd: the fork's documentation site, until harp-tech hosts this firmware's docs -->
+    <PackageProjectUrl>https://allenneuraldynamics.github.io/device.stepperdriver</PackageProjectUrl>
+
+    <Authors>harp-tech</Authors>
+    <Copyright>Copyright © harp-tech and Contributors</Copyright>
+  </PropertyGroup>
+</Project>

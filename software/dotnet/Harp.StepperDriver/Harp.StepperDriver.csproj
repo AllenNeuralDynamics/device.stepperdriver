@@ -1,36 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <Title>Harp - StepperDriver</Title>
-    <Authors>harp-tech</Authors>
-    <Copyright>Copyright © harp-tech and Contributors 2024</Copyright>
-    <IncludeSymbols>true</IncludeSymbols>
-    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
-    <GeneratePackageOnBuild Condition="'$(Configuration)'=='Release'">true</GeneratePackageOnBuild>
     <Description>Bonsai Library containing interfaces for data acquisition and control of Harp StepperDriver devices.</Description>
-    <GenerateDocumentationFile Condition="'$(Configuration)'=='Release'">true</GenerateDocumentationFile>
-    <PackageType>Dependency;BonsaiLibrary</PackageType>
-    <PackageTags>Harp StepperDriver Bonsai Rx</PackageTags>
-    <PackageProjectUrl>https://harp-tech.org</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/harp-tech/device.stepperdriver.git</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
-    <PackageIcon>icon.png</PackageIcon>
-    <PackageLicenseFile>LICENSE</PackageLicenseFile>
-    <PackageOutputPath>..\bin\$(Configuration)</PackageOutputPath>
-    <TargetFrameworks>net462;netstandard2.0</TargetFrameworks>
-    <VersionPrefix>1.0.0</VersionPrefix>
-    <VersionSuffix></VersionSuffix>
-    <LangVersion>9.0</LangVersion>
+    <PackageTags>$(PackageTags) Bonsai Rx</PackageTags>
+    <TargetFrameworks>net472;net8.0</TargetFrameworks>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Bonsai.Harp" Version="3.5.0" />
+    <PackageReference Include="Bonsai.Harp" Version="3.6.1" />
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\LICENSE" PackagePath="/" />
-    <Content Include="..\icon.png" PackagePath="/" />
-    <EmbeddedResource Include="..\..\device.yml" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\..\device.yml" />
   </ItemGroup>
 
 </Project>

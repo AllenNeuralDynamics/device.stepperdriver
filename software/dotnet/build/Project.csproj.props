@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- ANd: device.yml has no descriptions for most enum and bitmask members, so the generated
+         code has no XML comments for them. The previous build suppressed this warning too. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+</Project>
