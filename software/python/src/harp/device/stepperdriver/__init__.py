@@ -14,7 +14,9 @@ from harp.protocol import (
     PayloadType,
     RegisterBase,
     RegisterFloat,
+    RegisterS16,
     RegisterS32,
+    RegisterU16,
     RegisterU8,
     StructPayload,
 )
@@ -1528,49 +1530,49 @@ class _Reserved7(RegisterU8):
     address: ClassVar[int] = 120
 
 
-class _Reserved8(RegisterU8):
+class _Reserved8(RegisterU16):
     """Reserved register."""
 
     address: ClassVar[int] = 121
 
 
-class _Reserved9(RegisterU8):
+class _Reserved9(RegisterU16):
     """Reserved register."""
 
     address: ClassVar[int] = 122
 
 
-class _Reserved10(RegisterU8):
+class _Reserved10(RegisterU16):
     """Reserved register."""
 
     address: ClassVar[int] = 123
 
 
-class _Reserved11(RegisterU8):
+class _Reserved11(RegisterU16):
     """Reserved register."""
 
     address: ClassVar[int] = 124
 
 
-class _Reserved12(RegisterU8):
+class _Reserved12(RegisterU16):
     """Reserved register."""
 
     address: ClassVar[int] = 125
 
 
-class _Reserved13(RegisterU8):
+class _Reserved13(RegisterU16):
     """Reserved register."""
 
     address: ClassVar[int] = 126
 
 
-class _Reserved14(RegisterU8):
+class _Reserved14(RegisterS16):
     """Reserved register."""
 
     address: ClassVar[int] = 127
 
 
-class _Reserved15(RegisterU8):
+class _Reserved15(RegisterS16):
     """Reserved register."""
 
     address: ClassVar[int] = 128

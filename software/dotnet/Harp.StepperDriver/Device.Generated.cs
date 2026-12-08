@@ -9612,7 +9612,7 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Represents the payload type of the <see cref="Reserved8"/> register. This field is constant.
         /// </summary>
-        public const PayloadType RegisterType = PayloadType.U8;
+        public const PayloadType RegisterType = PayloadType.U16;
 
         /// <summary>
         /// Represents the length of the <see cref="Reserved8"/> register. This field is constant.
@@ -9634,7 +9634,7 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Represents the payload type of the <see cref="Reserved9"/> register. This field is constant.
         /// </summary>
-        public const PayloadType RegisterType = PayloadType.U8;
+        public const PayloadType RegisterType = PayloadType.U16;
 
         /// <summary>
         /// Represents the length of the <see cref="Reserved9"/> register. This field is constant.
@@ -9656,7 +9656,7 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Represents the payload type of the <see cref="Reserved10"/> register. This field is constant.
         /// </summary>
-        public const PayloadType RegisterType = PayloadType.U8;
+        public const PayloadType RegisterType = PayloadType.U16;
 
         /// <summary>
         /// Represents the length of the <see cref="Reserved10"/> register. This field is constant.
@@ -9678,7 +9678,7 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Represents the payload type of the <see cref="Reserved11"/> register. This field is constant.
         /// </summary>
-        public const PayloadType RegisterType = PayloadType.U8;
+        public const PayloadType RegisterType = PayloadType.U16;
 
         /// <summary>
         /// Represents the length of the <see cref="Reserved11"/> register. This field is constant.
@@ -9700,7 +9700,7 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Represents the payload type of the <see cref="Reserved12"/> register. This field is constant.
         /// </summary>
-        public const PayloadType RegisterType = PayloadType.U8;
+        public const PayloadType RegisterType = PayloadType.U16;
 
         /// <summary>
         /// Represents the length of the <see cref="Reserved12"/> register. This field is constant.
@@ -9722,7 +9722,7 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Represents the payload type of the <see cref="Reserved13"/> register. This field is constant.
         /// </summary>
-        public const PayloadType RegisterType = PayloadType.U8;
+        public const PayloadType RegisterType = PayloadType.U16;
 
         /// <summary>
         /// Represents the length of the <see cref="Reserved13"/> register. This field is constant.
@@ -9744,7 +9744,7 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Represents the payload type of the <see cref="Reserved14"/> register. This field is constant.
         /// </summary>
-        public const PayloadType RegisterType = PayloadType.U8;
+        public const PayloadType RegisterType = PayloadType.S16;
 
         /// <summary>
         /// Represents the length of the <see cref="Reserved14"/> register. This field is constant.
@@ -9766,7 +9766,7 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Represents the payload type of the <see cref="Reserved15"/> register. This field is constant.
         /// </summary>
-        public const PayloadType RegisterType = PayloadType.U8;
+        public const PayloadType RegisterType = PayloadType.S16;
 
         /// <summary>
         /// Represents the length of the <see cref="Reserved15"/> register. This field is constant.
