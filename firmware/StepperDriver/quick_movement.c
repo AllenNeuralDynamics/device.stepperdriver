@@ -9,17 +9,17 @@ bool quick_movement_prepare(uint8_t motor_index, int32_t *pulses)
 	float pulse_um, speed_mm_s, start_mm_s, accel_m_s2, distance_mm;
 
 	if (motor_index == 1) {
-		pulse_um = app_regs.REG_MOTOR1_QUICK_PULSE_DISTANCE;
-		speed_mm_s = app_regs.REG_MOTOR1_QUICK_NOMINAL_SPEED;
-		start_mm_s = app_regs.REG_MOTOR1_QUICK_START_SPEED;
-		accel_m_s2 = app_regs.REG_MOTOR1_QUICK_ACCELERATION;
-		distance_mm = app_regs.REG_MOTOR1_QUICK_DISTANCE;
+		pulse_um = app_regs.REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE;
+		speed_mm_s = app_regs.REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED;
+		start_mm_s = app_regs.REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED;
+		accel_m_s2 = app_regs.REG_MOTOR1_QUICK_MOVEMENT_ACCELERATION;
+		distance_mm = app_regs.REG_MOTOR1_QUICK_MOVEMENT_DISTANCE;
 	} else if (motor_index == 2) {
-		pulse_um = app_regs.REG_MOTOR2_QUICK_PULSE_DISTANCE;
-		speed_mm_s = app_regs.REG_MOTOR2_QUICK_NOMINAL_SPEED;
-		start_mm_s = app_regs.REG_MOTOR2_QUICK_START_SPEED;
-		accel_m_s2 = app_regs.REG_MOTOR2_QUICK_ACCELERATION;
-		distance_mm = app_regs.REG_MOTOR2_QUICK_DISTANCE;
+		pulse_um = app_regs.REG_MOTOR2_QUICK_MOVEMENT_PULSE_DISTANCE;
+		speed_mm_s = app_regs.REG_MOTOR2_QUICK_MOVEMENT_NOMINAL_SPEED;
+		start_mm_s = app_regs.REG_MOTOR2_QUICK_MOVEMENT_INITIAL_SPEED;
+		accel_m_s2 = app_regs.REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION;
+		distance_mm = app_regs.REG_MOTOR2_QUICK_MOVEMENT_DISTANCE;
 	} else {
 		return false;
 	}

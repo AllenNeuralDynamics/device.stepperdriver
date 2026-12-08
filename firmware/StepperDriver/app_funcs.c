@@ -89,12 +89,12 @@ extern int32_t absolute_target[];
 
 /* Dispatch tables live in flash: only app.c reads them (via pgm_read_word). */
 void (* const app_func_rd_pointer[])(void) PROGMEM = {
-	&app_read_REG_ENABLE_MOTORS,
-	&app_read_REG_DISABLE_MOTORS,
+	&app_read_REG_ENABLE_DRIVER,
+	&app_read_REG_DISABLE_DRIVER,
 	&app_read_REG_ENABLE_ENCODERS,
 	&app_read_REG_DISABLE_ENCODERS,
-	&app_read_REG_ENABLE_INPUTS,
-	&app_read_REG_DISABLE_INPUTS,
+	&app_read_REG_ENABLE_DIGITAL_INPUTS,
+	&app_read_REG_DISABLE_DIGITAL_INPUTS,
 	&app_read_REG_MOTOR0_OPERATION_MODE,
 	&app_read_REG_MOTOR1_OPERATION_MODE,
 	&app_read_REG_MOTOR2_OPERATION_MODE,
@@ -103,18 +103,18 @@ void (* const app_func_rd_pointer[])(void) PROGMEM = {
 	&app_read_REG_MOTOR1_MICROSTEP_RESOLUTION,
 	&app_read_REG_MOTOR2_MICROSTEP_RESOLUTION,
 	&app_read_REG_MOTOR3_MICROSTEP_RESOLUTION,
-	&app_read_REG_MOTOR0_MAXIMUM_CURRENT_RMS,
-	&app_read_REG_MOTOR1_MAXIMUM_CURRENT_RMS,
-	&app_read_REG_MOTOR2_MAXIMUM_CURRENT_RMS,
-	&app_read_REG_MOTOR3_MAXIMUM_CURRENT_RMS,
+	&app_read_REG_MOTOR0_MAXIMUM_RUN_CURRENT,
+	&app_read_REG_MOTOR1_MAXIMUM_RUN_CURRENT,
+	&app_read_REG_MOTOR2_MAXIMUM_RUN_CURRENT,
+	&app_read_REG_MOTOR3_MAXIMUM_RUN_CURRENT,
 	&app_read_REG_MOTOR0_HOLD_CURRENT_REDUCTION,
 	&app_read_REG_MOTOR1_HOLD_CURRENT_REDUCTION,
 	&app_read_REG_MOTOR2_HOLD_CURRENT_REDUCTION,
 	&app_read_REG_MOTOR3_HOLD_CURRENT_REDUCTION,
-	&app_read_REG_MOTOR0_NOMINAL_STEP_INTERVAL,
-	&app_read_REG_MOTOR1_NOMINAL_STEP_INTERVAL,
-	&app_read_REG_MOTOR2_NOMINAL_STEP_INTERVAL,
-	&app_read_REG_MOTOR3_NOMINAL_STEP_INTERVAL,
+	&app_read_REG_MOTOR0_STEP_INTERVAL,
+	&app_read_REG_MOTOR1_STEP_INTERVAL,
+	&app_read_REG_MOTOR2_STEP_INTERVAL,
+	&app_read_REG_MOTOR3_STEP_INTERVAL,
 	&app_read_REG_MOTOR0_MAXIMUM_STEP_INTERVAL,
 	&app_read_REG_MOTOR1_MAXIMUM_STEP_INTERVAL,
 	&app_read_REG_MOTOR2_MAXIMUM_STEP_INTERVAL,
@@ -123,52 +123,52 @@ void (* const app_func_rd_pointer[])(void) PROGMEM = {
 	&app_read_REG_MOTOR1_STEP_ACCELERATION_INTERVAL,
 	&app_read_REG_MOTOR2_STEP_ACCELERATION_INTERVAL,
 	&app_read_REG_MOTOR3_STEP_ACCELERATION_INTERVAL,
-	&app_read_REG_ENCODERS_MODE,
-	&app_read_REG_ENCODERS_UPDATE_RATE,
-	&app_read_REG_INPUT0_OPERATION_MODE,
-	&app_read_REG_INPUT1_OPERATION_MODE,
-	&app_read_REG_INPUT2_OPERATION_MODE,
-	&app_read_REG_INPUT3_OPERATION_MODE,
-	&app_read_REG_EMERGENCY_DETECTION_MODE,
-	&app_read_REG_ACCUMULATED_STEPS_UPDATE_RATE,
-	&app_read_REG_MOTORS_STOPPED,
-	&app_read_REG_MOTORS_OVERVOLTAGE_DETECTION,
-	&app_read_REG_MOTORS_ERROR_DETECTTION,
+	&app_read_REG_ENCODER_MODE,
+	&app_read_REG_ENCODER_SAMPLING_RATE,
+	&app_read_REG_INPUT0_OP_MODE,
+	&app_read_REG_INPUT1_OP_MODE,
+	&app_read_REG_INPUT2_OP_MODE,
+	&app_read_REG_INPUT3_OP_MODE,
+	&app_read_REG_INTERLOCK_ENABLED,
+	&app_read_REG_ACCUMULATED_STEPS_SAMPLING_RATE,
+	&app_read_REG_MOTOR_STOPPED,
+	&app_read_REG_MOTOR_OVER_VOLTAGE_DETECTION,
+	&app_read_REG_MOTOR_RAISED_ERROR,
 	&app_read_REG_ENCODERS,
-	&app_read_REG_DIGITAL_INPUTS_STATE,
-	&app_read_REG_EMERGENCY_DETECTION,
-	&app_read_REG_MOTORS_STEPS,
-	&app_read_REG_MOTOR0_STEPS,
-	&app_read_REG_MOTOR1_STEPS,
-	&app_read_REG_MOTOR2_STEPS,
-	&app_read_REG_MOTOR3_STEPS,
-	&app_read_REG_MOTORS_ABSOLUTE_STEPS,
-	&app_read_REG_MOTOR0_ABSOLUTE_STEPS,
-	&app_read_REG_MOTOR1_ABSOLUTE_STEPS,
-	&app_read_REG_MOTOR2_ABSOLUTE_STEPS,
-	&app_read_REG_MOTOR3_ABSOLUTE_STEPS,
+	&app_read_REG_DIGITAL_INPUT_STATE,
+	&app_read_REG_DEVICE_STATE,
+	&app_read_REG_MOVE_RELATIVE,
+	&app_read_REG_MOTOR0_MOVE_RELATIVE,
+	&app_read_REG_MOTOR1_MOVE_RELATIVE,
+	&app_read_REG_MOTOR2_MOVE_RELATIVE,
+	&app_read_REG_MOTOR3_MOVE_RELATIVE,
+	&app_read_REG_MOVE_ABSOLUTE,
+	&app_read_REG_MOTOR0_MOVE_ABSOLUTE,
+	&app_read_REG_MOTOR1_MOVE_ABSOLUTE,
+	&app_read_REG_MOTOR2_MOVE_ABSOLUTE,
+	&app_read_REG_MOTOR3_MOVE_ABSOLUTE,
 	&app_read_REG_ACCUMULATED_STEPS,
 	&app_read_REG_MOTOR0_ACCUMULATED_STEPS,
 	&app_read_REG_MOTOR1_ACCUMULATED_STEPS,
 	&app_read_REG_MOTOR2_ACCUMULATED_STEPS,
 	&app_read_REG_MOTOR3_ACCUMULATED_STEPS,
-	&app_read_REG_MOTORS_MAX_STEPS_INTEGRATION,
-	&app_read_REG_MOTOR0_MAX_STEPS_INTEGRATION,
-	&app_read_REG_MOTOR1_MAX_STEPS_INTEGRATION,
-	&app_read_REG_MOTOR2_MAX_STEPS_INTEGRATION,
-	&app_read_REG_MOTOR3_MAX_STEPS_INTEGRATION,
-	&app_read_REG_MOTORS_MIN_STEPS_INTEGRATION,
-	&app_read_REG_MOTOR0_MIN_STEPS_INTEGRATION,
-	&app_read_REG_MOTOR1_MIN_STEPS_INTEGRATION,
-	&app_read_REG_MOTOR2_MIN_STEPS_INTEGRATION,
-	&app_read_REG_MOTOR3_MIN_STEPS_INTEGRATION,
-	&app_read_REG_MOTORS_IMMEDIATE_STEPS,
-	&app_read_REG_MOTOR0_IMMEDIATE_STEPS,
-	&app_read_REG_MOTOR1_IMMEDIATE_STEPS,
-	&app_read_REG_MOTOR2_IMMEDIATE_STEPS,
-	&app_read_REG_MOTOR3_IMMEDIATE_STEPS,
-	&app_read_REG_STOP_MOTORS_SUDENTLY,
-	&app_read_REG_RESET_MOTORS_ERROR_DETECTION,
+	&app_read_REG_MAX_POSITION,
+	&app_read_REG_MOTOR0_MAX_POSITION,
+	&app_read_REG_MOTOR1_MAX_POSITION,
+	&app_read_REG_MOTOR2_MAX_POSITION,
+	&app_read_REG_MOTOR3_MAX_POSITION,
+	&app_read_REG_MIN_POSITION,
+	&app_read_REG_MOTOR0_MIN_POSITION,
+	&app_read_REG_MOTOR1_MIN_POSITION,
+	&app_read_REG_MOTOR2_MIN_POSITION,
+	&app_read_REG_MOTOR3_MIN_POSITION,
+	&app_read_REG_STEP_RELATIVE,
+	&app_read_REG_MOTOR0_STEP_RELATIVE,
+	&app_read_REG_MOTOR1_STEP_RELATIVE,
+	&app_read_REG_MOTOR2_STEP_RELATIVE,
+	&app_read_REG_MOTOR3_STEP_RELATIVE,
+	&app_read_REG_STOP_MOTORS,
+	&app_read_REG_RESET_MOTORS,
 	&app_read_REG_RESET_ENCODERS,
 	&app_read_REG_RESERVED0,
 	&app_read_REG_RESERVED1,
@@ -187,17 +187,17 @@ void (* const app_func_rd_pointer[])(void) PROGMEM = {
 	&app_read_REG_RESERVED14,
 	&app_read_REG_RESERVED15,
 	&app_read_REG_RESERVED16,
-	&app_read_REG_START_QUICK_MOVEMENT,
-	&app_read_REG_MOTOR1_QUICK_PULSE_DISTANCE,
-	&app_read_REG_MOTOR2_QUICK_PULSE_DISTANCE,
-	&app_read_REG_MOTOR1_QUICK_NOMINAL_SPEED,
-	&app_read_REG_MOTOR2_QUICK_NOMINAL_SPEED,
-	&app_read_REG_MOTOR1_QUICK_START_SPEED,
-	&app_read_REG_MOTOR2_QUICK_START_SPEED,
-	&app_read_REG_MOTOR1_QUICK_ACCELERATION,
-	&app_read_REG_MOTOR2_QUICK_ACCELERATION,
-	&app_read_REG_MOTOR1_QUICK_DISTANCE,
-	&app_read_REG_MOTOR2_QUICK_DISTANCE,
+	&app_read_REG_TRIGGER_QUICK_MOVEMENT,
+	&app_read_REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE,
+	&app_read_REG_MOTOR2_QUICK_MOVEMENT_PULSE_DISTANCE,
+	&app_read_REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED,
+	&app_read_REG_MOTOR2_QUICK_MOVEMENT_NOMINAL_SPEED,
+	&app_read_REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED,
+	&app_read_REG_MOTOR2_QUICK_MOVEMENT_INITIAL_SPEED,
+	&app_read_REG_MOTOR1_QUICK_MOVEMENT_ACCELERATION,
+	&app_read_REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION,
+	&app_read_REG_MOTOR1_QUICK_MOVEMENT_DISTANCE,
+	&app_read_REG_MOTOR2_QUICK_MOVEMENT_DISTANCE,
 	&app_read_REG_MOTOR0_ACCELERATION,
 	&app_read_REG_MOTOR1_ACCELERATION,
 	&app_read_REG_MOTOR2_ACCELERATION,
@@ -212,12 +212,12 @@ void (* const app_func_rd_pointer[])(void) PROGMEM = {
 };
 
 bool (* const app_func_wr_pointer[])(void*) PROGMEM = {
-	&app_write_REG_ENABLE_MOTORS,
-	&app_write_REG_DISABLE_MOTORS,
+	&app_write_REG_ENABLE_DRIVER,
+	&app_write_REG_DISABLE_DRIVER,
 	&app_write_REG_ENABLE_ENCODERS,
 	&app_write_REG_DISABLE_ENCODERS,
-	&app_write_REG_ENABLE_INPUTS,
-	&app_write_REG_DISABLE_INPUTS,
+	&app_write_REG_ENABLE_DIGITAL_INPUTS,
+	&app_write_REG_DISABLE_DIGITAL_INPUTS,
 	&app_write_REG_MOTOR0_OPERATION_MODE,
 	&app_write_REG_MOTOR1_OPERATION_MODE,
 	&app_write_REG_MOTOR2_OPERATION_MODE,
@@ -226,18 +226,18 @@ bool (* const app_func_wr_pointer[])(void*) PROGMEM = {
 	&app_write_REG_MOTOR1_MICROSTEP_RESOLUTION,
 	&app_write_REG_MOTOR2_MICROSTEP_RESOLUTION,
 	&app_write_REG_MOTOR3_MICROSTEP_RESOLUTION,
-	&app_write_REG_MOTOR0_MAXIMUM_CURRENT_RMS,
-	&app_write_REG_MOTOR1_MAXIMUM_CURRENT_RMS,
-	&app_write_REG_MOTOR2_MAXIMUM_CURRENT_RMS,
-	&app_write_REG_MOTOR3_MAXIMUM_CURRENT_RMS,
+	&app_write_REG_MOTOR0_MAXIMUM_RUN_CURRENT,
+	&app_write_REG_MOTOR1_MAXIMUM_RUN_CURRENT,
+	&app_write_REG_MOTOR2_MAXIMUM_RUN_CURRENT,
+	&app_write_REG_MOTOR3_MAXIMUM_RUN_CURRENT,
 	&app_write_REG_MOTOR0_HOLD_CURRENT_REDUCTION,
 	&app_write_REG_MOTOR1_HOLD_CURRENT_REDUCTION,
 	&app_write_REG_MOTOR2_HOLD_CURRENT_REDUCTION,
 	&app_write_REG_MOTOR3_HOLD_CURRENT_REDUCTION,
-	&app_write_REG_MOTOR0_NOMINAL_STEP_INTERVAL,
-	&app_write_REG_MOTOR1_NOMINAL_STEP_INTERVAL,
-	&app_write_REG_MOTOR2_NOMINAL_STEP_INTERVAL,
-	&app_write_REG_MOTOR3_NOMINAL_STEP_INTERVAL,
+	&app_write_REG_MOTOR0_STEP_INTERVAL,
+	&app_write_REG_MOTOR1_STEP_INTERVAL,
+	&app_write_REG_MOTOR2_STEP_INTERVAL,
+	&app_write_REG_MOTOR3_STEP_INTERVAL,
 	&app_write_REG_MOTOR0_MAXIMUM_STEP_INTERVAL,
 	&app_write_REG_MOTOR1_MAXIMUM_STEP_INTERVAL,
 	&app_write_REG_MOTOR2_MAXIMUM_STEP_INTERVAL,
@@ -246,52 +246,52 @@ bool (* const app_func_wr_pointer[])(void*) PROGMEM = {
 	&app_write_REG_MOTOR1_STEP_ACCELERATION_INTERVAL,
 	&app_write_REG_MOTOR2_STEP_ACCELERATION_INTERVAL,
 	&app_write_REG_MOTOR3_STEP_ACCELERATION_INTERVAL,
-	&app_write_REG_ENCODERS_MODE,
-	&app_write_REG_ENCODERS_UPDATE_RATE,
-	&app_write_REG_INPUT0_OPERATION_MODE,
-	&app_write_REG_INPUT1_OPERATION_MODE,
-	&app_write_REG_INPUT2_OPERATION_MODE,
-	&app_write_REG_INPUT3_OPERATION_MODE,
-	&app_write_REG_EMERGENCY_DETECTION_MODE,
-	&app_write_REG_ACCUMULATED_STEPS_UPDATE_RATE,
-	&app_write_REG_MOTORS_STOPPED,
-	&app_write_REG_MOTORS_OVERVOLTAGE_DETECTION,
-	&app_write_REG_MOTORS_ERROR_DETECTTION,
+	&app_write_REG_ENCODER_MODE,
+	&app_write_REG_ENCODER_SAMPLING_RATE,
+	&app_write_REG_INPUT0_OP_MODE,
+	&app_write_REG_INPUT1_OP_MODE,
+	&app_write_REG_INPUT2_OP_MODE,
+	&app_write_REG_INPUT3_OP_MODE,
+	&app_write_REG_INTERLOCK_ENABLED,
+	&app_write_REG_ACCUMULATED_STEPS_SAMPLING_RATE,
+	&app_write_REG_MOTOR_STOPPED,
+	&app_write_REG_MOTOR_OVER_VOLTAGE_DETECTION,
+	&app_write_REG_MOTOR_RAISED_ERROR,
 	&app_write_REG_ENCODERS,
-	&app_write_REG_DIGITAL_INPUTS_STATE,
-	&app_write_REG_EMERGENCY_DETECTION,
-	&app_write_REG_MOTORS_STEPS,
-	&app_write_REG_MOTOR0_STEPS,
-	&app_write_REG_MOTOR1_STEPS,
-	&app_write_REG_MOTOR2_STEPS,
-	&app_write_REG_MOTOR3_STEPS,
-	&app_write_REG_MOTORS_ABSOLUTE_STEPS,
-	&app_write_REG_MOTOR0_ABSOLUTE_STEPS,
-	&app_write_REG_MOTOR1_ABSOLUTE_STEPS,
-	&app_write_REG_MOTOR2_ABSOLUTE_STEPS,
-	&app_write_REG_MOTOR3_ABSOLUTE_STEPS,
+	&app_write_REG_DIGITAL_INPUT_STATE,
+	&app_write_REG_DEVICE_STATE,
+	&app_write_REG_MOVE_RELATIVE,
+	&app_write_REG_MOTOR0_MOVE_RELATIVE,
+	&app_write_REG_MOTOR1_MOVE_RELATIVE,
+	&app_write_REG_MOTOR2_MOVE_RELATIVE,
+	&app_write_REG_MOTOR3_MOVE_RELATIVE,
+	&app_write_REG_MOVE_ABSOLUTE,
+	&app_write_REG_MOTOR0_MOVE_ABSOLUTE,
+	&app_write_REG_MOTOR1_MOVE_ABSOLUTE,
+	&app_write_REG_MOTOR2_MOVE_ABSOLUTE,
+	&app_write_REG_MOTOR3_MOVE_ABSOLUTE,
 	&app_write_REG_ACCUMULATED_STEPS,
 	&app_write_REG_MOTOR0_ACCUMULATED_STEPS,
 	&app_write_REG_MOTOR1_ACCUMULATED_STEPS,
 	&app_write_REG_MOTOR2_ACCUMULATED_STEPS,
 	&app_write_REG_MOTOR3_ACCUMULATED_STEPS,
-	&app_write_REG_MOTORS_MAX_STEPS_INTEGRATION,
-	&app_write_REG_MOTOR0_MAX_STEPS_INTEGRATION,
-	&app_write_REG_MOTOR1_MAX_STEPS_INTEGRATION,
-	&app_write_REG_MOTOR2_MAX_STEPS_INTEGRATION,
-	&app_write_REG_MOTOR3_MAX_STEPS_INTEGRATION,
-	&app_write_REG_MOTORS_MIN_STEPS_INTEGRATION,
-	&app_write_REG_MOTOR0_MIN_STEPS_INTEGRATION,
-	&app_write_REG_MOTOR1_MIN_STEPS_INTEGRATION,
-	&app_write_REG_MOTOR2_MIN_STEPS_INTEGRATION,
-	&app_write_REG_MOTOR3_MIN_STEPS_INTEGRATION,
-	&app_write_REG_MOTORS_IMMEDIATE_STEPS,
-	&app_write_REG_MOTOR0_IMMEDIATE_STEPS,
-	&app_write_REG_MOTOR1_IMMEDIATE_STEPS,
-	&app_write_REG_MOTOR2_IMMEDIATE_STEPS,
-	&app_write_REG_MOTOR3_IMMEDIATE_STEPS,
-	&app_write_REG_STOP_MOTORS_SUDENTLY,
-	&app_write_REG_RESET_MOTORS_ERROR_DETECTION,
+	&app_write_REG_MAX_POSITION,
+	&app_write_REG_MOTOR0_MAX_POSITION,
+	&app_write_REG_MOTOR1_MAX_POSITION,
+	&app_write_REG_MOTOR2_MAX_POSITION,
+	&app_write_REG_MOTOR3_MAX_POSITION,
+	&app_write_REG_MIN_POSITION,
+	&app_write_REG_MOTOR0_MIN_POSITION,
+	&app_write_REG_MOTOR1_MIN_POSITION,
+	&app_write_REG_MOTOR2_MIN_POSITION,
+	&app_write_REG_MOTOR3_MIN_POSITION,
+	&app_write_REG_STEP_RELATIVE,
+	&app_write_REG_MOTOR0_STEP_RELATIVE,
+	&app_write_REG_MOTOR1_STEP_RELATIVE,
+	&app_write_REG_MOTOR2_STEP_RELATIVE,
+	&app_write_REG_MOTOR3_STEP_RELATIVE,
+	&app_write_REG_STOP_MOTORS,
+	&app_write_REG_RESET_MOTORS,
 	&app_write_REG_RESET_ENCODERS,
 	&app_write_REG_RESERVED0,
 	&app_write_REG_RESERVED1,
@@ -310,17 +310,17 @@ bool (* const app_func_wr_pointer[])(void*) PROGMEM = {
 	&app_write_REG_RESERVED14,
 	&app_write_REG_RESERVED15,
 	&app_write_REG_RESERVED16,
-	&app_write_REG_START_QUICK_MOVEMENT,
-	&app_write_REG_MOTOR1_QUICK_PULSE_DISTANCE,
-	&app_write_REG_MOTOR2_QUICK_PULSE_DISTANCE,
-	&app_write_REG_MOTOR1_QUICK_NOMINAL_SPEED,
-	&app_write_REG_MOTOR2_QUICK_NOMINAL_SPEED,
-	&app_write_REG_MOTOR1_QUICK_START_SPEED,
-	&app_write_REG_MOTOR2_QUICK_START_SPEED,
-	&app_write_REG_MOTOR1_QUICK_ACCELERATION,
-	&app_write_REG_MOTOR2_QUICK_ACCELERATION,
-	&app_write_REG_MOTOR1_QUICK_DISTANCE,
-	&app_write_REG_MOTOR2_QUICK_DISTANCE,
+	&app_write_REG_TRIGGER_QUICK_MOVEMENT,
+	&app_write_REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE,
+	&app_write_REG_MOTOR2_QUICK_MOVEMENT_PULSE_DISTANCE,
+	&app_write_REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED,
+	&app_write_REG_MOTOR2_QUICK_MOVEMENT_NOMINAL_SPEED,
+	&app_write_REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED,
+	&app_write_REG_MOTOR2_QUICK_MOVEMENT_INITIAL_SPEED,
+	&app_write_REG_MOTOR1_QUICK_MOVEMENT_ACCELERATION,
+	&app_write_REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION,
+	&app_write_REG_MOTOR1_QUICK_MOVEMENT_DISTANCE,
+	&app_write_REG_MOTOR2_QUICK_MOVEMENT_DISTANCE,
 	&app_write_REG_MOTOR0_ACCELERATION,
 	&app_write_REG_MOTOR1_ACCELERATION,
 	&app_write_REG_MOTOR2_ACCELERATION,
@@ -337,27 +337,27 @@ bool (* const app_func_wr_pointer[])(void*) PROGMEM = {
 
 
 /************************************************************************/
-/* REG_ENABLE_MOTORS                                                    */
+/* REG_ENABLE_DRIVER                                                    */
 /************************************************************************/
 uint8_t motors_enabled_mask = 0;
 
-void app_read_REG_ENABLE_MOTORS(void)
+void app_read_REG_ENABLE_DRIVER(void)
 {
-	app_regs.REG_ENABLE_MOTORS = motors_enabled_mask;
+	app_regs.REG_ENABLE_DRIVER = motors_enabled_mask;
 }
 
-bool app_write_REG_ENABLE_MOTORS(void *a)
+bool app_write_REG_ENABLE_DRIVER(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	app_read_REG_MOTORS_ERROR_DETECTTION();
+	app_read_REG_MOTOR_RAISED_ERROR();
 	
-	if ((app_regs.REG_EMERGENCY_DETECTION_MODE == GM_CLOSED && read_EMERGENCY == false) || (app_regs.REG_EMERGENCY_DETECTION_MODE == GM_OPEN && read_EMERGENCY == true))
+	if ((app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_CLOSED && read_EMERGENCY == false) || (app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_OPEN && read_EMERGENCY == true))
 	{		
-		if ((reg & B_MOTOR0) && (app_regs.REG_MOTORS_ERROR_DETECTTION & B_MOTOR0)) return false;
-		if ((reg & B_MOTOR1) && (app_regs.REG_MOTORS_ERROR_DETECTTION & B_MOTOR1)) return false;
-		if ((reg & B_MOTOR2) && (app_regs.REG_MOTORS_ERROR_DETECTTION & B_MOTOR2)) return false;
-		if ((reg & B_MOTOR3) && (app_regs.REG_MOTORS_ERROR_DETECTTION & B_MOTOR3)) return false;		
+		if ((reg & B_MOTOR0) && (app_regs.REG_MOTOR_RAISED_ERROR & B_MOTOR0)) return false;
+		if ((reg & B_MOTOR1) && (app_regs.REG_MOTOR_RAISED_ERROR & B_MOTOR1)) return false;
+		if ((reg & B_MOTOR2) && (app_regs.REG_MOTOR_RAISED_ERROR & B_MOTOR2)) return false;
+		if ((reg & B_MOTOR3) && (app_regs.REG_MOTOR_RAISED_ERROR & B_MOTOR3)) return false;		
 		
 		if (reg & B_MOTOR0) set_DRIVE_ENABLE_M0;
 		if (reg & B_MOTOR1) set_DRIVE_ENABLE_M1;
@@ -371,20 +371,20 @@ bool app_write_REG_ENABLE_MOTORS(void *a)
 	
 	motors_enabled_mask |= reg;
 
-	app_regs.REG_ENABLE_MOTORS = reg;
+	app_regs.REG_ENABLE_DRIVER = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_DISABLE_MOTORS                                                   */
+/* REG_DISABLE_DRIVER                                                   */
 /************************************************************************/
-void app_read_REG_DISABLE_MOTORS(void)
+void app_read_REG_DISABLE_DRIVER(void)
 {
-	app_regs.REG_DISABLE_MOTORS = 0;
+	app_regs.REG_DISABLE_DRIVER = 0;
 }
 
-bool app_write_REG_DISABLE_MOTORS(void *a)
+bool app_write_REG_DISABLE_DRIVER(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
@@ -418,7 +418,7 @@ bool app_write_REG_DISABLE_MOTORS(void *a)
 		motors_enabled_mask &= ~B_MOTOR3;
 	}
 
-	app_regs.REG_DISABLE_MOTORS = reg;
+	app_regs.REG_DISABLE_DRIVER = reg;
 	return true;
 }
 
@@ -468,17 +468,17 @@ bool app_write_REG_DISABLE_ENCODERS(void *a)
 
 
 /************************************************************************/
-/* REG_ENABLE_INPUTS                                                    */
+/* REG_ENABLE_DIGITAL_INPUTS                                                    */
 /************************************************************************/
-void app_read_REG_ENABLE_INPUTS(void) {}
-bool app_write_REG_ENABLE_INPUTS(void *a)
+void app_read_REG_ENABLE_DIGITAL_INPUTS(void) {}
+bool app_write_REG_ENABLE_DIGITAL_INPUTS(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
 	if (reg)
 	{
 		/* Update state of the inputs */
-		app_read_REG_DIGITAL_INPUTS_STATE();
+		app_read_REG_DIGITAL_INPUT_STATE();
 	}
 	
 	if (reg & B_INPUT0)
@@ -505,20 +505,20 @@ bool app_write_REG_ENABLE_INPUTS(void *a)
 		io_set_int(&PORTH, INT_LEVEL_LOW, 0, (1<<7), false);
 	}
 
-	app_regs.REG_ENABLE_INPUTS = reg;
+	app_regs.REG_ENABLE_DIGITAL_INPUTS = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_DISABLE_INPUTS                                                   */
+/* REG_DISABLE_DIGITAL_INPUTS                                                   */
 /************************************************************************/
-void app_read_REG_DISABLE_INPUTS(void)
+void app_read_REG_DISABLE_DIGITAL_INPUTS(void)
 {
-	app_regs.REG_DISABLE_INPUTS = 0;
+	app_regs.REG_DISABLE_DIGITAL_INPUTS = 0;
 }
 
-bool app_write_REG_DISABLE_INPUTS(void *a)
+bool app_write_REG_DISABLE_DIGITAL_INPUTS(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
@@ -549,7 +549,7 @@ bool app_write_REG_DISABLE_INPUTS(void *a)
 		io_set_int(&PORTH, INT_LEVEL_OFF, 0, (1<<7), false);
 	}
 
-	app_regs.REG_DISABLE_INPUTS = reg;
+	app_regs.REG_DISABLE_DIGITAL_INPUTS = reg;
 	return true;
 }
 
@@ -562,8 +562,8 @@ bool app_write_REG_MOTOR0_OPERATION_MODE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_QUIET_MODE) set_CFG5_M0;
-	else if (reg == GM_DYNAMIC_MOVEMENTS) clr_CFG5_M0;
+	if (reg == GM_MOTOR_OPERATION_MODE_QUIET_MODE) set_CFG5_M0;
+	else if (reg == GM_MOTOR_OPERATION_MODE_DYNAMIC_MOVEMENTS) clr_CFG5_M0;
 	else return false;
 
 	app_regs.REG_MOTOR0_OPERATION_MODE = reg;
@@ -579,8 +579,8 @@ bool app_write_REG_MOTOR1_OPERATION_MODE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_QUIET_MODE) set_CFG5_M1;
-	else if (reg == GM_DYNAMIC_MOVEMENTS) clr_CFG5_M1;
+	if (reg == GM_MOTOR_OPERATION_MODE_QUIET_MODE) set_CFG5_M1;
+	else if (reg == GM_MOTOR_OPERATION_MODE_DYNAMIC_MOVEMENTS) clr_CFG5_M1;
 	else return false;
 
 	app_regs.REG_MOTOR1_OPERATION_MODE = reg;
@@ -596,8 +596,8 @@ bool app_write_REG_MOTOR2_OPERATION_MODE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_QUIET_MODE) set_CFG5_M2;
-	else if (reg == GM_DYNAMIC_MOVEMENTS) clr_CFG5_M2;
+	if (reg == GM_MOTOR_OPERATION_MODE_QUIET_MODE) set_CFG5_M2;
+	else if (reg == GM_MOTOR_OPERATION_MODE_DYNAMIC_MOVEMENTS) clr_CFG5_M2;
 	else return false;
 
 	app_regs.REG_MOTOR2_OPERATION_MODE = reg;
@@ -613,8 +613,8 @@ bool app_write_REG_MOTOR3_OPERATION_MODE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_QUIET_MODE) set_CFG5_M3;
-	else if (reg == GM_DYNAMIC_MOVEMENTS) clr_CFG5_M3;
+	if (reg == GM_MOTOR_OPERATION_MODE_QUIET_MODE) set_CFG5_M3;
+	else if (reg == GM_MOTOR_OPERATION_MODE_DYNAMIC_MOVEMENTS) clr_CFG5_M3;
 	else return false;
 
 	app_regs.REG_MOTOR3_OPERATION_MODE = reg;
@@ -630,10 +630,10 @@ bool app_write_REG_MOTOR0_MICROSTEP_RESOLUTION(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_MICROSTEPS_8) {clr_CFG0_M0; clr_CFG1_M0;}
-	else if (reg == GM_MICROSTEPS_16) {set_CFG0_M0; clr_CFG1_M0;}
-	else if (reg == GM_MICROSTEPS_32) {clr_CFG0_M0; set_CFG1_M0;}
-	else if (reg == GM_MICROSTEPS_64) {set_CFG0_M0; set_CFG1_M0;}
+	if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP8) {clr_CFG0_M0; clr_CFG1_M0;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP16) {set_CFG0_M0; clr_CFG1_M0;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP32) {clr_CFG0_M0; set_CFG1_M0;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP64) {set_CFG0_M0; set_CFG1_M0;}
 	else return false;
 
 	app_regs.REG_MOTOR0_MICROSTEP_RESOLUTION = reg;
@@ -649,10 +649,10 @@ bool app_write_REG_MOTOR1_MICROSTEP_RESOLUTION(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_MICROSTEPS_8) {clr_CFG0_M1; clr_CFG1_M1;}
-	else if (reg == GM_MICROSTEPS_16) {set_CFG0_M1; clr_CFG1_M1;}
-	else if (reg == GM_MICROSTEPS_32) {clr_CFG0_M1; set_CFG1_M1;}
-	else if (reg == GM_MICROSTEPS_64) {set_CFG0_M1; set_CFG1_M1;}
+	if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP8) {clr_CFG0_M1; clr_CFG1_M1;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP16) {set_CFG0_M1; clr_CFG1_M1;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP32) {clr_CFG0_M1; set_CFG1_M1;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP64) {set_CFG0_M1; set_CFG1_M1;}
 	else return false;
 
 	app_regs.REG_MOTOR1_MICROSTEP_RESOLUTION = reg;
@@ -668,10 +668,10 @@ bool app_write_REG_MOTOR2_MICROSTEP_RESOLUTION(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_MICROSTEPS_8) {clr_CFG0_M2; clr_CFG1_M2;}
-	else if (reg == GM_MICROSTEPS_16) {set_CFG0_M2; clr_CFG1_M2;}
-	else if (reg == GM_MICROSTEPS_32) {clr_CFG0_M2; set_CFG1_M2;}
-	else if (reg == GM_MICROSTEPS_64) {set_CFG0_M2; set_CFG1_M2;}
+	if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP8) {clr_CFG0_M2; clr_CFG1_M2;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP16) {set_CFG0_M2; clr_CFG1_M2;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP32) {clr_CFG0_M2; set_CFG1_M2;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP64) {set_CFG0_M2; set_CFG1_M2;}
 	else return false;
 
 	app_regs.REG_MOTOR2_MICROSTEP_RESOLUTION = reg;
@@ -687,10 +687,10 @@ bool app_write_REG_MOTOR3_MICROSTEP_RESOLUTION(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_MICROSTEPS_8) {clr_CFG0_M3; clr_CFG1_M3;}
-	else if (reg == GM_MICROSTEPS_16) {set_CFG0_M3; clr_CFG1_M3;}
-	else if (reg == GM_MICROSTEPS_32) {clr_CFG0_M3; set_CFG1_M3;}
-	else if (reg == GM_MICROSTEPS_64) {set_CFG0_M3; set_CFG1_M3;}
+	if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP8) {clr_CFG0_M3; clr_CFG1_M3;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP16) {set_CFG0_M3; clr_CFG1_M3;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP32) {clr_CFG0_M3; set_CFG1_M3;}
+	else if (reg == GM_MICROSTEP_RESOLUTION_MICROSTEP64) {set_CFG0_M3; set_CFG1_M3;}
 	else return false;
 
 	app_regs.REG_MOTOR3_MICROSTEP_RESOLUTION = reg;
@@ -699,10 +699,10 @@ bool app_write_REG_MOTOR3_MICROSTEP_RESOLUTION(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR0_MAXIMUM_CURRENT_RMS                                       */
+/* REG_MOTOR0_MAXIMUM_RUN_CURRENT                                       */
 /************************************************************************/
-void app_read_REG_MOTOR0_MAXIMUM_CURRENT_RMS(void) {}
-bool app_write_REG_MOTOR0_MAXIMUM_CURRENT_RMS(void *a)
+void app_read_REG_MOTOR0_MAXIMUM_RUN_CURRENT(void) {}
+bool app_write_REG_MOTOR0_MAXIMUM_RUN_CURRENT(void *a)
 {
 	float reg = *((float*)a);
 	
@@ -716,16 +716,16 @@ bool app_write_REG_MOTOR0_MAXIMUM_CURRENT_RMS(void *a)
 
 	app_write_REG_RESERVED4(&digital_pot);
 
-	app_regs.REG_MOTOR0_MAXIMUM_CURRENT_RMS = reg;
+	app_regs.REG_MOTOR0_MAXIMUM_RUN_CURRENT = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR1_MAXIMUM_CURRENT_RMS                                       */
+/* REG_MOTOR1_MAXIMUM_RUN_CURRENT                                       */
 /************************************************************************/
-void app_read_REG_MOTOR1_MAXIMUM_CURRENT_RMS(void) {}
-bool app_write_REG_MOTOR1_MAXIMUM_CURRENT_RMS(void *a)
+void app_read_REG_MOTOR1_MAXIMUM_RUN_CURRENT(void) {}
+bool app_write_REG_MOTOR1_MAXIMUM_RUN_CURRENT(void *a)
 {
 	float reg = *((float*)a);
 	
@@ -739,16 +739,16 @@ bool app_write_REG_MOTOR1_MAXIMUM_CURRENT_RMS(void *a)
 
 	app_write_REG_RESERVED5(&digital_pot);
 
-	app_regs.REG_MOTOR1_MAXIMUM_CURRENT_RMS = reg;
+	app_regs.REG_MOTOR1_MAXIMUM_RUN_CURRENT = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR2_MAXIMUM_CURRENT_RMS                                       */
+/* REG_MOTOR2_MAXIMUM_RUN_CURRENT                                       */
 /************************************************************************/
-void app_read_REG_MOTOR2_MAXIMUM_CURRENT_RMS(void) {}
-bool app_write_REG_MOTOR2_MAXIMUM_CURRENT_RMS(void *a)
+void app_read_REG_MOTOR2_MAXIMUM_RUN_CURRENT(void) {}
+bool app_write_REG_MOTOR2_MAXIMUM_RUN_CURRENT(void *a)
 {
 	float reg = *((float*)a);
 	
@@ -762,16 +762,16 @@ bool app_write_REG_MOTOR2_MAXIMUM_CURRENT_RMS(void *a)
 
 	app_write_REG_RESERVED6(&digital_pot);
 
-	app_regs.REG_MOTOR2_MAXIMUM_CURRENT_RMS = reg;
+	app_regs.REG_MOTOR2_MAXIMUM_RUN_CURRENT = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR3_MAXIMUM_CURRENT_RMS                                       */
+/* REG_MOTOR3_MAXIMUM_RUN_CURRENT                                       */
 /************************************************************************/
-void app_read_REG_MOTOR3_MAXIMUM_CURRENT_RMS(void) {}
-bool app_write_REG_MOTOR3_MAXIMUM_CURRENT_RMS(void *a)
+void app_read_REG_MOTOR3_MAXIMUM_RUN_CURRENT(void) {}
+bool app_write_REG_MOTOR3_MAXIMUM_RUN_CURRENT(void *a)
 {
 	float reg = *((float*)a);
 	
@@ -785,7 +785,7 @@ bool app_write_REG_MOTOR3_MAXIMUM_CURRENT_RMS(void *a)
 
 	app_write_REG_RESERVED7(&digital_pot);
 
-	app_regs.REG_MOTOR3_MAXIMUM_CURRENT_RMS = reg;
+	app_regs.REG_MOTOR3_MAXIMUM_RUN_CURRENT = reg;
 	return true;
 }
 
@@ -798,10 +798,10 @@ bool app_write_REG_MOTOR0_HOLD_CURRENT_REDUCTION(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_NO_REDUCTION) {clr_CFG6_M0; clr_CFG7_M0;}
-	else if (reg == GM_REDUCTION_TO_50PCT) {set_CFG6_M0; clr_CFG7_M0;}
-	else if (reg == GM_REDUCTION_TO_25PCT) {clr_CFG6_M0; set_CFG7_M0;}
-	else if (reg == GM_REDUCTION_TO_12PCT) {set_CFG6_M0; set_CFG7_M0;}
+	if (reg == GM_HOLD_CURRENT_REDUCTION_NO_REDUCTION) {clr_CFG6_M0; clr_CFG7_M0;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO50_PERCENT) {set_CFG6_M0; clr_CFG7_M0;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO25_PERCENT) {clr_CFG6_M0; set_CFG7_M0;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO12_PERCENT) {set_CFG6_M0; set_CFG7_M0;}
 	else return false;
 
 	app_regs.REG_MOTOR0_HOLD_CURRENT_REDUCTION = reg;
@@ -817,10 +817,10 @@ bool app_write_REG_MOTOR1_HOLD_CURRENT_REDUCTION(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_NO_REDUCTION) {clr_CFG6_M1; clr_CFG7_M1;}
-	else if (reg == GM_REDUCTION_TO_50PCT) {set_CFG6_M1; clr_CFG7_M1;}
-	else if (reg == GM_REDUCTION_TO_25PCT) {clr_CFG6_M1; set_CFG7_M1;}
-	else if (reg == GM_REDUCTION_TO_12PCT) {set_CFG6_M1; set_CFG7_M1;}
+	if (reg == GM_HOLD_CURRENT_REDUCTION_NO_REDUCTION) {clr_CFG6_M1; clr_CFG7_M1;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO50_PERCENT) {set_CFG6_M1; clr_CFG7_M1;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO25_PERCENT) {clr_CFG6_M1; set_CFG7_M1;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO12_PERCENT) {set_CFG6_M1; set_CFG7_M1;}
 	else return false;
 
 	app_regs.REG_MOTOR1_HOLD_CURRENT_REDUCTION = reg;
@@ -836,10 +836,10 @@ bool app_write_REG_MOTOR2_HOLD_CURRENT_REDUCTION(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_NO_REDUCTION) {clr_CFG6_M2; clr_CFG7_M2;}
-	else if (reg == GM_REDUCTION_TO_50PCT) {set_CFG6_M2; clr_CFG7_M2;}
-	else if (reg == GM_REDUCTION_TO_25PCT) {clr_CFG6_M2; set_CFG7_M2;}
-	else if (reg == GM_REDUCTION_TO_12PCT) {set_CFG6_M2; set_CFG7_M2;}
+	if (reg == GM_HOLD_CURRENT_REDUCTION_NO_REDUCTION) {clr_CFG6_M2; clr_CFG7_M2;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO50_PERCENT) {set_CFG6_M2; clr_CFG7_M2;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO25_PERCENT) {clr_CFG6_M2; set_CFG7_M2;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO12_PERCENT) {set_CFG6_M2; set_CFG7_M2;}
 	else return false;
 
 	app_regs.REG_MOTOR2_HOLD_CURRENT_REDUCTION = reg;
@@ -855,10 +855,10 @@ bool app_write_REG_MOTOR3_HOLD_CURRENT_REDUCTION(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg == GM_NO_REDUCTION) {clr_CFG6_M3; clr_CFG7_M3;}
-	else if (reg == GM_REDUCTION_TO_50PCT) {set_CFG6_M3; clr_CFG7_M3;}
-	else if (reg == GM_REDUCTION_TO_25PCT) {clr_CFG6_M3; set_CFG7_M3;}
-	else if (reg == GM_REDUCTION_TO_12PCT) {set_CFG6_M3; set_CFG7_M3;}
+	if (reg == GM_HOLD_CURRENT_REDUCTION_NO_REDUCTION) {clr_CFG6_M3; clr_CFG7_M3;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO50_PERCENT) {set_CFG6_M3; clr_CFG7_M3;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO25_PERCENT) {clr_CFG6_M3; set_CFG7_M3;}
+	else if (reg == GM_HOLD_CURRENT_REDUCTION_REDUCTION_TO12_PERCENT) {set_CFG6_M3; set_CFG7_M3;}
 	else return false;
 
 	app_regs.REG_MOTOR3_HOLD_CURRENT_REDUCTION = reg;
@@ -867,10 +867,10 @@ bool app_write_REG_MOTOR3_HOLD_CURRENT_REDUCTION(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR0_NOMINAL_STEP_INTERVAL                                     */
+/* REG_MOTOR0_STEP_INTERVAL                                     */
 /************************************************************************/
-void app_read_REG_MOTOR0_NOMINAL_STEP_INTERVAL(void) {}
-bool app_write_REG_MOTOR0_NOMINAL_STEP_INTERVAL(void *a)
+void app_read_REG_MOTOR0_STEP_INTERVAL(void) {}
+bool app_write_REG_MOTOR0_STEP_INTERVAL(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
 	
@@ -878,17 +878,17 @@ bool app_write_REG_MOTOR0_NOMINAL_STEP_INTERVAL(void *a)
 	if (reg > 16000) return false;
 	
 
-	app_regs.REG_MOTOR0_NOMINAL_STEP_INTERVAL = reg;
+	app_regs.REG_MOTOR0_STEP_INTERVAL = reg;
 	refresh_motor_profile(0);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR1_NOMINAL_STEP_INTERVAL                                     */
+/* REG_MOTOR1_STEP_INTERVAL                                     */
 /************************************************************************/
-void app_read_REG_MOTOR1_NOMINAL_STEP_INTERVAL(void) {}
-bool app_write_REG_MOTOR1_NOMINAL_STEP_INTERVAL(void *a)
+void app_read_REG_MOTOR1_STEP_INTERVAL(void) {}
+bool app_write_REG_MOTOR1_STEP_INTERVAL(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
 	
@@ -896,17 +896,17 @@ bool app_write_REG_MOTOR1_NOMINAL_STEP_INTERVAL(void *a)
 	if (reg > 16000) return false;
 	
 
-	app_regs.REG_MOTOR1_NOMINAL_STEP_INTERVAL = reg;
+	app_regs.REG_MOTOR1_STEP_INTERVAL = reg;
 	refresh_motor_profile(1);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR2_NOMINAL_STEP_INTERVAL                                     */
+/* REG_MOTOR2_STEP_INTERVAL                                     */
 /************************************************************************/
-void app_read_REG_MOTOR2_NOMINAL_STEP_INTERVAL(void) {}
-bool app_write_REG_MOTOR2_NOMINAL_STEP_INTERVAL(void *a)
+void app_read_REG_MOTOR2_STEP_INTERVAL(void) {}
+bool app_write_REG_MOTOR2_STEP_INTERVAL(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
 	
@@ -914,17 +914,17 @@ bool app_write_REG_MOTOR2_NOMINAL_STEP_INTERVAL(void *a)
 	if (reg > 16000) return false;
 	
 
-	app_regs.REG_MOTOR2_NOMINAL_STEP_INTERVAL = reg;
+	app_regs.REG_MOTOR2_STEP_INTERVAL = reg;
 	refresh_motor_profile(2);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR3_NOMINAL_STEP_INTERVAL                                     */
+/* REG_MOTOR3_STEP_INTERVAL                                     */
 /************************************************************************/
-void app_read_REG_MOTOR3_NOMINAL_STEP_INTERVAL(void) {}
-bool app_write_REG_MOTOR3_NOMINAL_STEP_INTERVAL(void *a)
+void app_read_REG_MOTOR3_STEP_INTERVAL(void) {}
+bool app_write_REG_MOTOR3_STEP_INTERVAL(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
 	
@@ -932,7 +932,7 @@ bool app_write_REG_MOTOR3_NOMINAL_STEP_INTERVAL(void *a)
 	if (reg > 16000) return false;
 	
 
-	app_regs.REG_MOTOR3_NOMINAL_STEP_INTERVAL = reg;
+	app_regs.REG_MOTOR3_STEP_INTERVAL = reg;
 	refresh_motor_profile(3);
 	return true;
 }
@@ -1024,7 +1024,7 @@ bool app_write_REG_MOTOR0_STEP_ACCELERATION_INTERVAL(void *a)
 	
 	/* Deprecated register: convert to the equivalent constant acceleration */
 	app_regs.REG_MOTOR0_STEP_ACCELERATION_INTERVAL = reg;
-	app_regs.REG_MOTOR0_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR0_NOMINAL_STEP_INTERVAL, app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL, reg);
+	app_regs.REG_MOTOR0_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR0_STEP_INTERVAL, app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL, reg);
 	refresh_motor_profile(0);
 	return true;
 }
@@ -1044,7 +1044,7 @@ bool app_write_REG_MOTOR1_STEP_ACCELERATION_INTERVAL(void *a)
 	
 	/* Deprecated register: convert to the equivalent constant acceleration */
 	app_regs.REG_MOTOR1_STEP_ACCELERATION_INTERVAL = reg;
-	app_regs.REG_MOTOR1_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR1_NOMINAL_STEP_INTERVAL, app_regs.REG_MOTOR1_MAXIMUM_STEP_INTERVAL, reg);
+	app_regs.REG_MOTOR1_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR1_STEP_INTERVAL, app_regs.REG_MOTOR1_MAXIMUM_STEP_INTERVAL, reg);
 	refresh_motor_profile(1);
 	return true;
 }
@@ -1064,7 +1064,7 @@ bool app_write_REG_MOTOR2_STEP_ACCELERATION_INTERVAL(void *a)
 	
 	/* Deprecated register: convert to the equivalent constant acceleration */
 	app_regs.REG_MOTOR2_STEP_ACCELERATION_INTERVAL = reg;
-	app_regs.REG_MOTOR2_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR2_NOMINAL_STEP_INTERVAL, app_regs.REG_MOTOR2_MAXIMUM_STEP_INTERVAL, reg);
+	app_regs.REG_MOTOR2_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR2_STEP_INTERVAL, app_regs.REG_MOTOR2_MAXIMUM_STEP_INTERVAL, reg);
 	refresh_motor_profile(2);
 	return true;
 }
@@ -1084,175 +1084,175 @@ bool app_write_REG_MOTOR3_STEP_ACCELERATION_INTERVAL(void *a)
 	
 	/* Deprecated register: convert to the equivalent constant acceleration */
 	app_regs.REG_MOTOR3_STEP_ACCELERATION_INTERVAL = reg;
-	app_regs.REG_MOTOR3_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR3_NOMINAL_STEP_INTERVAL, app_regs.REG_MOTOR3_MAXIMUM_STEP_INTERVAL, reg);
+	app_regs.REG_MOTOR3_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR3_STEP_INTERVAL, app_regs.REG_MOTOR3_MAXIMUM_STEP_INTERVAL, reg);
 	refresh_motor_profile(3);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_ENCODERS_MODE                                                    */
+/* REG_ENCODER_MODE                                                    */
 /************************************************************************/
-void app_read_REG_ENCODERS_MODE(void)
+void app_read_REG_ENCODER_MODE(void)
 {
-	//app_regs.REG_ENCODERS_MODE = 0;
+	//app_regs.REG_ENCODER_MODE = 0;
 
 }
 
-bool app_write_REG_ENCODERS_MODE(void *a)
+bool app_write_REG_ENCODER_MODE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
-	app_regs.REG_ENCODERS_MODE = reg;
+	app_regs.REG_ENCODER_MODE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_ENCODERS_UPDATE_RATE                                             */
+/* REG_ENCODER_SAMPLING_RATE                                             */
 /************************************************************************/
-void app_read_REG_ENCODERS_UPDATE_RATE(void) {}
-bool app_write_REG_ENCODERS_UPDATE_RATE(void *a)
+void app_read_REG_ENCODER_SAMPLING_RATE(void) {}
+bool app_write_REG_ENCODER_SAMPLING_RATE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
-	app_regs.REG_ENCODERS_UPDATE_RATE = reg;
+	app_regs.REG_ENCODER_SAMPLING_RATE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_INPUT0_OPERATION_MODE                                            */
+/* REG_INPUT0_OP_MODE                                            */
 /************************************************************************/
-void app_read_REG_INPUT0_OPERATION_MODE(void) {}
-bool app_write_REG_INPUT0_OPERATION_MODE(void *a)
+void app_read_REG_INPUT0_OP_MODE(void) {}
+bool app_write_REG_INPUT0_OP_MODE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
-	app_regs.REG_INPUT0_OPERATION_MODE = reg;
+	app_regs.REG_INPUT0_OP_MODE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_INPUT1_OPERATION_MODE                                            */
+/* REG_INPUT1_OP_MODE                                            */
 /************************************************************************/
-void app_read_REG_INPUT1_OPERATION_MODE(void) {}
-bool app_write_REG_INPUT1_OPERATION_MODE(void *a)
+void app_read_REG_INPUT1_OP_MODE(void) {}
+bool app_write_REG_INPUT1_OP_MODE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
-	app_regs.REG_INPUT1_OPERATION_MODE = reg;
+	app_regs.REG_INPUT1_OP_MODE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_INPUT2_OPERATION_MODE                                            */
+/* REG_INPUT2_OP_MODE                                            */
 /************************************************************************/
-void app_read_REG_INPUT2_OPERATION_MODE(void) {}
-bool app_write_REG_INPUT2_OPERATION_MODE(void *a)
+void app_read_REG_INPUT2_OP_MODE(void) {}
+bool app_write_REG_INPUT2_OP_MODE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
-	app_regs.REG_INPUT2_OPERATION_MODE = reg;
+	app_regs.REG_INPUT2_OP_MODE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_INPUT3_OPERATION_MODE                                            */
+/* REG_INPUT3_OP_MODE                                            */
 /************************************************************************/
-void app_read_REG_INPUT3_OPERATION_MODE(void) {}
-bool app_write_REG_INPUT3_OPERATION_MODE(void *a)
+void app_read_REG_INPUT3_OP_MODE(void) {}
+bool app_write_REG_INPUT3_OP_MODE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
-	app_regs.REG_INPUT3_OPERATION_MODE = reg;
+	app_regs.REG_INPUT3_OP_MODE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_EMERGENCY_DETECTION_MODE                                         */
+/* REG_INTERLOCK_ENABLED                                         */
 /************************************************************************/
-void app_read_REG_EMERGENCY_DETECTION_MODE(void) {}
-bool app_write_REG_EMERGENCY_DETECTION_MODE(void *a)
+void app_read_REG_INTERLOCK_ENABLED(void) {}
+bool app_write_REG_INTERLOCK_ENABLED(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
-	if (reg & ~(GM_CLOSED | GM_OPEN))
+	if (reg & ~(GM_INTERLOCK_ENABLED_CONFIG_CLOSED | GM_INTERLOCK_ENABLED_CONFIG_OPEN))
 		return false;
 
-	app_regs.REG_EMERGENCY_DETECTION_MODE = reg;
+	app_regs.REG_INTERLOCK_ENABLED = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_ACCUMULATED_STEPS_UPDATE_RATE                                    */
+/* REG_ACCUMULATED_STEPS_SAMPLING_RATE                                    */
 /************************************************************************/
-void app_read_REG_ACCUMULATED_STEPS_UPDATE_RATE(void) {}
-bool app_write_REG_ACCUMULATED_STEPS_UPDATE_RATE(void *a)
+void app_read_REG_ACCUMULATED_STEPS_SAMPLING_RATE(void) {}
+bool app_write_REG_ACCUMULATED_STEPS_SAMPLING_RATE(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
-	app_regs.REG_ACCUMULATED_STEPS_UPDATE_RATE = reg;
+	app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTORS_STOPPED                                                   */
+/* REG_MOTOR_STOPPED                                                   */
 /************************************************************************/
-void app_read_REG_MOTORS_STOPPED(void)
+void app_read_REG_MOTOR_STOPPED(void)
 {
-	app_regs.REG_MOTORS_STOPPED = 0;
+	app_regs.REG_MOTOR_STOPPED = 0;
 
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
 	{
-		if (!motion_is_running(i)) app_regs.REG_MOTORS_STOPPED |= (1 << i);
+		if (!motion_is_running(i)) app_regs.REG_MOTOR_STOPPED |= (1 << i);
 	}
 }
 
-bool app_write_REG_MOTORS_STOPPED(void *a)
+bool app_write_REG_MOTOR_STOPPED(void *a)
 {
 	return false;
 }
 
 
 /************************************************************************/
-/* REG_MOTORS_OVERVOLTAGE_DETECTION                                     */
+/* REG_MOTOR_OVER_VOLTAGE_DETECTION                                     */
 /************************************************************************/
-void app_read_REG_MOTORS_OVERVOLTAGE_DETECTION(void)
+void app_read_REG_MOTOR_OVER_VOLTAGE_DETECTION(void)
 {
-	//app_regs.REG_MOTORS_OVERVOLTAGE_DETECTION = 0;
+	//app_regs.REG_MOTOR_OVER_VOLTAGE_DETECTION = 0;
 
 }
 
-bool app_write_REG_MOTORS_OVERVOLTAGE_DETECTION(void *a)
+bool app_write_REG_MOTOR_OVER_VOLTAGE_DETECTION(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
-	app_regs.REG_MOTORS_OVERVOLTAGE_DETECTION = reg;
+	app_regs.REG_MOTOR_OVER_VOLTAGE_DETECTION = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTORS_ERROR_DETECTTION                                          */
+/* REG_MOTOR_RAISED_ERROR                                          */
 /************************************************************************/
-void app_read_REG_MOTORS_ERROR_DETECTTION(void)
+void app_read_REG_MOTOR_RAISED_ERROR(void)
 {
 	/* This register only goes up, it's sticky.                   */
 	/* Once an error is found, only a power cycle can recover it. */
-	app_regs.REG_MOTORS_ERROR_DETECTTION |= (!read_ERROR_M0) ? B_MOTOR0 : 0;
-	app_regs.REG_MOTORS_ERROR_DETECTTION |= (!read_ERROR_M1) ? B_MOTOR1 : 0;
-	app_regs.REG_MOTORS_ERROR_DETECTTION |= (!read_ERROR_M2) ? B_MOTOR2 : 0;
-	app_regs.REG_MOTORS_ERROR_DETECTTION |= (!read_ERROR_M0) ? B_MOTOR3 : 0;
+	app_regs.REG_MOTOR_RAISED_ERROR |= (!read_ERROR_M0) ? B_MOTOR0 : 0;
+	app_regs.REG_MOTOR_RAISED_ERROR |= (!read_ERROR_M1) ? B_MOTOR1 : 0;
+	app_regs.REG_MOTOR_RAISED_ERROR |= (!read_ERROR_M2) ? B_MOTOR2 : 0;
+	app_regs.REG_MOTOR_RAISED_ERROR |= (!read_ERROR_M0) ? B_MOTOR3 : 0;
 }
 
-bool app_write_REG_MOTORS_ERROR_DETECTTION(void *a) { return false; }
+bool app_write_REG_MOTOR_RAISED_ERROR(void *a) { return false; }
 
 
 /************************************************************************/
@@ -1275,53 +1275,53 @@ bool app_write_REG_ENCODERS(void *a)
 
 
 /************************************************************************/
-/* REG_DIGITAL_INPUTS_STATE                                             */
+/* REG_DIGITAL_INPUT_STATE                                             */
 /************************************************************************/
 extern uint8_t inputs_previous_read;
 
-void app_read_REG_DIGITAL_INPUTS_STATE(void)
+void app_read_REG_DIGITAL_INPUT_STATE(void)
 {
-	app_regs.REG_DIGITAL_INPUTS_STATE = 0;
-	app_regs.REG_DIGITAL_INPUTS_STATE |= (read_INPUT0) ? 0 : B_INPUT0;
-	app_regs.REG_DIGITAL_INPUTS_STATE |= (read_INPUT1) ? 0 : B_INPUT1;
-	app_regs.REG_DIGITAL_INPUTS_STATE |= (read_INPUT2) ? 0 : B_INPUT2;
-	app_regs.REG_DIGITAL_INPUTS_STATE |= (read_INPUT3) ? 0 : B_INPUT3;
+	app_regs.REG_DIGITAL_INPUT_STATE = 0;
+	app_regs.REG_DIGITAL_INPUT_STATE |= (read_INPUT0) ? 0 : B_INPUT0;
+	app_regs.REG_DIGITAL_INPUT_STATE |= (read_INPUT1) ? 0 : B_INPUT1;
+	app_regs.REG_DIGITAL_INPUT_STATE |= (read_INPUT2) ? 0 : B_INPUT2;
+	app_regs.REG_DIGITAL_INPUT_STATE |= (read_INPUT3) ? 0 : B_INPUT3;
 	
-	inputs_previous_read = app_regs.REG_DIGITAL_INPUTS_STATE;
+	inputs_previous_read = app_regs.REG_DIGITAL_INPUT_STATE;
 }
 
-bool app_write_REG_DIGITAL_INPUTS_STATE(void *a)
+bool app_write_REG_DIGITAL_INPUT_STATE(void *a)
 {
 	return false;
 }
 
 
 /************************************************************************/
-/* REG_EMERGENCY_DETECTION                                              */
+/* REG_DEVICE_STATE                                              */
 /************************************************************************/
-void app_read_REG_EMERGENCY_DETECTION(void)
+void app_read_REG_DEVICE_STATE(void)
 {
-	if (app_regs.REG_EMERGENCY_DETECTION_MODE == GM_CLOSED)
+	if (app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_CLOSED)
 	{
-		app_regs.REG_EMERGENCY_DETECTION = (read_EMERGENCY) ? GM_DISABLED: GM_ENABLED;
+		app_regs.REG_DEVICE_STATE = (read_EMERGENCY) ? GM_DEVICE_STATE_MODE_DISABLED: GM_DEVICE_STATE_MODE_ENABLED;
 	}
 	else
 	{
-		app_regs.REG_EMERGENCY_DETECTION = (read_EMERGENCY) ? GM_ENABLED: GM_DISABLED;
+		app_regs.REG_DEVICE_STATE = (read_EMERGENCY) ? GM_DEVICE_STATE_MODE_ENABLED: GM_DEVICE_STATE_MODE_DISABLED;
 	}
 }
 
-bool app_write_REG_EMERGENCY_DETECTION(void *a)
+bool app_write_REG_DEVICE_STATE(void *a)
 {
 	return false;
 }
 
 
 /************************************************************************/
-/* REG_MOTORS_STEPS                                                     */
+/* REG_MOVE_RELATIVE                                                     */
 /************************************************************************/
-void app_read_REG_MOTORS_STEPS(void) {}
-bool app_write_REG_MOTORS_STEPS(void *a)
+void app_read_REG_MOVE_RELATIVE(void) {}
+bool app_write_REG_MOVE_RELATIVE(void *a)
 {	
 	int32_t *reg = ((int32_t*)a);
 	
@@ -1337,24 +1337,24 @@ bool app_write_REG_MOTORS_STEPS(void *a)
 	if ((reg[2] != 0) && !motion_admit(2)) return false;
 	if ((reg[3] != 0) && !motion_admit(3)) return false;
 	
-	if (reg[0] != 0) app_write_REG_MOTOR0_STEPS(reg+0);
-	if (reg[1] != 0) app_write_REG_MOTOR1_STEPS(reg+1);
-	if (reg[2] != 0) app_write_REG_MOTOR2_STEPS(reg+2);
-	if (reg[3] != 0) app_write_REG_MOTOR3_STEPS(reg+3);	
+	if (reg[0] != 0) app_write_REG_MOTOR0_MOVE_RELATIVE(reg+0);
+	if (reg[1] != 0) app_write_REG_MOTOR1_MOVE_RELATIVE(reg+1);
+	if (reg[2] != 0) app_write_REG_MOTOR2_MOVE_RELATIVE(reg+2);
+	if (reg[3] != 0) app_write_REG_MOTOR3_MOVE_RELATIVE(reg+3);	
 
-	app_regs.REG_MOTORS_STEPS[0] = reg[0];
-	app_regs.REG_MOTORS_STEPS[1] = reg[1];
-	app_regs.REG_MOTORS_STEPS[2] = reg[2];
-	app_regs.REG_MOTORS_STEPS[3] = reg[3];
+	app_regs.REG_MOVE_RELATIVE[0] = reg[0];
+	app_regs.REG_MOVE_RELATIVE[1] = reg[1];
+	app_regs.REG_MOVE_RELATIVE[2] = reg[2];
+	app_regs.REG_MOVE_RELATIVE[3] = reg[3];
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR0_STEPS                                                     */
+/* REG_MOTOR0_MOVE_RELATIVE                                                     */
 /************************************************************************/
-void app_read_REG_MOTOR0_STEPS(void) {}
-bool app_write_REG_MOTOR0_STEPS(void *a)
+void app_read_REG_MOTOR0_MOVE_RELATIVE(void) {}
+bool app_write_REG_MOTOR0_MOVE_RELATIVE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1375,16 +1375,16 @@ bool app_write_REG_MOTOR0_STEPS(void *a)
 	
 	user_requested_steps[0] += reg;
 
-	app_regs.REG_MOTOR0_STEPS = reg;
+	app_regs.REG_MOTOR0_MOVE_RELATIVE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR1_STEPS                                                     */
+/* REG_MOTOR1_MOVE_RELATIVE                                                     */
 /************************************************************************/
-void app_read_REG_MOTOR1_STEPS(void) {}
-bool app_write_REG_MOTOR1_STEPS(void *a)
+void app_read_REG_MOTOR1_MOVE_RELATIVE(void) {}
+bool app_write_REG_MOTOR1_MOVE_RELATIVE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1405,16 +1405,16 @@ bool app_write_REG_MOTOR1_STEPS(void *a)
 	
 	user_requested_steps[1] += reg;
 
-	app_regs.REG_MOTOR1_STEPS = reg;
+	app_regs.REG_MOTOR1_MOVE_RELATIVE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR2_STEPS                                                     */
+/* REG_MOTOR2_MOVE_RELATIVE                                                     */
 /************************************************************************/
-void app_read_REG_MOTOR2_STEPS(void) {}
-bool app_write_REG_MOTOR2_STEPS(void *a)
+void app_read_REG_MOTOR2_MOVE_RELATIVE(void) {}
+bool app_write_REG_MOTOR2_MOVE_RELATIVE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1435,16 +1435,16 @@ bool app_write_REG_MOTOR2_STEPS(void *a)
 	
 	user_requested_steps[2] += reg;
 
-	app_regs.REG_MOTOR2_STEPS = reg;
+	app_regs.REG_MOTOR2_MOVE_RELATIVE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR3_STEPS                                                     */
+/* REG_MOTOR3_MOVE_RELATIVE                                                     */
 /************************************************************************/
-void app_read_REG_MOTOR3_STEPS(void) {}
-bool app_write_REG_MOTOR3_STEPS(void *a)
+void app_read_REG_MOTOR3_MOVE_RELATIVE(void) {}
+bool app_write_REG_MOTOR3_MOVE_RELATIVE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1465,16 +1465,16 @@ bool app_write_REG_MOTOR3_STEPS(void *a)
 	
 	user_requested_steps[3] += reg;
 
-	app_regs.REG_MOTOR3_STEPS = reg;
+	app_regs.REG_MOTOR3_MOVE_RELATIVE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTORS_ABSOLUTE_STEPS                                            */
+/* REG_MOVE_ABSOLUTE                                            */
 /************************************************************************/
-void app_read_REG_MOTORS_ABSOLUTE_STEPS(void) {}
-bool app_write_REG_MOTORS_ABSOLUTE_STEPS(void *a)
+void app_read_REG_MOVE_ABSOLUTE(void) {}
+bool app_write_REG_MOVE_ABSOLUTE(void *a)
 {
 	int32_t *reg = ((int32_t*)a);
 	
@@ -1485,24 +1485,24 @@ bool app_write_REG_MOTORS_ABSOLUTE_STEPS(void *a)
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
 		if (reg[i] != app_regs.REG_ACCUMULATED_STEPS[i] && homing_is_active(i)) return false;
 	
-	if (reg[0] != app_regs.REG_ACCUMULATED_STEPS[0]) app_write_REG_MOTOR0_ABSOLUTE_STEPS(reg+0);
-	if (reg[1] != app_regs.REG_ACCUMULATED_STEPS[1]) app_write_REG_MOTOR1_ABSOLUTE_STEPS(reg+1);
-	if (reg[2] != app_regs.REG_ACCUMULATED_STEPS[2]) app_write_REG_MOTOR2_ABSOLUTE_STEPS(reg+2);
-	if (reg[3] != app_regs.REG_ACCUMULATED_STEPS[3]) app_write_REG_MOTOR3_ABSOLUTE_STEPS(reg+3);
+	if (reg[0] != app_regs.REG_ACCUMULATED_STEPS[0]) app_write_REG_MOTOR0_MOVE_ABSOLUTE(reg+0);
+	if (reg[1] != app_regs.REG_ACCUMULATED_STEPS[1]) app_write_REG_MOTOR1_MOVE_ABSOLUTE(reg+1);
+	if (reg[2] != app_regs.REG_ACCUMULATED_STEPS[2]) app_write_REG_MOTOR2_MOVE_ABSOLUTE(reg+2);
+	if (reg[3] != app_regs.REG_ACCUMULATED_STEPS[3]) app_write_REG_MOTOR3_MOVE_ABSOLUTE(reg+3);
 
-	app_regs.REG_MOTORS_ABSOLUTE_STEPS[0] = reg[0];
-	app_regs.REG_MOTORS_ABSOLUTE_STEPS[1] = reg[1];
-	app_regs.REG_MOTORS_ABSOLUTE_STEPS[2] = reg[2];
-	app_regs.REG_MOTORS_ABSOLUTE_STEPS[3] = reg[3];
+	app_regs.REG_MOVE_ABSOLUTE[0] = reg[0];
+	app_regs.REG_MOVE_ABSOLUTE[1] = reg[1];
+	app_regs.REG_MOVE_ABSOLUTE[2] = reg[2];
+	app_regs.REG_MOVE_ABSOLUTE[3] = reg[3];
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR0_ABSOLUTE_STEPS                                            */
+/* REG_MOTOR0_MOVE_ABSOLUTE                                            */
 /************************************************************************/
-void app_read_REG_MOTOR0_ABSOLUTE_STEPS(void) {}
-bool app_write_REG_MOTOR0_ABSOLUTE_STEPS(void *a)
+void app_read_REG_MOTOR0_MOVE_ABSOLUTE(void) {}
+bool app_write_REG_MOTOR0_MOVE_ABSOLUTE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1524,16 +1524,16 @@ bool app_write_REG_MOTOR0_ABSOLUTE_STEPS(void *a)
 	absolute_target[0] = reg;
 	absolute_pending[0] = true;
 
-	app_regs.REG_MOTOR0_ABSOLUTE_STEPS = reg;
+	app_regs.REG_MOTOR0_MOVE_ABSOLUTE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR1_ABSOLUTE_STEPS                                            */
+/* REG_MOTOR1_MOVE_ABSOLUTE                                            */
 /************************************************************************/
-void app_read_REG_MOTOR1_ABSOLUTE_STEPS(void) {}
-bool app_write_REG_MOTOR1_ABSOLUTE_STEPS(void *a)
+void app_read_REG_MOTOR1_MOVE_ABSOLUTE(void) {}
+bool app_write_REG_MOTOR1_MOVE_ABSOLUTE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1555,16 +1555,16 @@ bool app_write_REG_MOTOR1_ABSOLUTE_STEPS(void *a)
 	absolute_target[1] = reg;
 	absolute_pending[1] = true;
 
-	app_regs.REG_MOTOR1_ABSOLUTE_STEPS = reg;
+	app_regs.REG_MOTOR1_MOVE_ABSOLUTE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR2_ABSOLUTE_STEPS                                            */
+/* REG_MOTOR2_MOVE_ABSOLUTE                                            */
 /************************************************************************/
-void app_read_REG_MOTOR2_ABSOLUTE_STEPS(void) {}
-bool app_write_REG_MOTOR2_ABSOLUTE_STEPS(void *a)
+void app_read_REG_MOTOR2_MOVE_ABSOLUTE(void) {}
+bool app_write_REG_MOTOR2_MOVE_ABSOLUTE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1586,16 +1586,16 @@ bool app_write_REG_MOTOR2_ABSOLUTE_STEPS(void *a)
 	absolute_target[2] = reg;
 	absolute_pending[2] = true;
 
-	app_regs.REG_MOTOR2_ABSOLUTE_STEPS = reg;
+	app_regs.REG_MOTOR2_MOVE_ABSOLUTE = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR3_ABSOLUTE_STEPS                                            */
+/* REG_MOTOR3_MOVE_ABSOLUTE                                            */
 /************************************************************************/
-void app_read_REG_MOTOR3_ABSOLUTE_STEPS(void) {}
-bool app_write_REG_MOTOR3_ABSOLUTE_STEPS(void *a)
+void app_read_REG_MOTOR3_MOVE_ABSOLUTE(void) {}
+bool app_write_REG_MOTOR3_MOVE_ABSOLUTE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1617,7 +1617,7 @@ bool app_write_REG_MOTOR3_ABSOLUTE_STEPS(void *a)
 	absolute_target[3] = reg;
 	absolute_pending[3] = true;
 
-	app_regs.REG_MOTOR3_ABSOLUTE_STEPS = reg;
+	app_regs.REG_MOTOR3_MOVE_ABSOLUTE = reg;
 	return true;
 }
 
@@ -1712,166 +1712,166 @@ bool app_write_REG_MOTOR3_ACCUMULATED_STEPS(void *a)
 
 
 /************************************************************************/
-/* REG_MOTORS_MAX_STEPS_INTEGRATION                                     */
+/* REG_MAX_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTORS_MAX_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTORS_MAX_STEPS_INTEGRATION(void *a)
+void app_read_REG_MAX_POSITION(void) {}
+bool app_write_REG_MAX_POSITION(void *a)
 {
 	int32_t *reg = ((int32_t*)a);
 
-	app_regs.REG_MOTOR0_MAX_STEPS_INTEGRATION = reg[0];
-	app_regs.REG_MOTOR1_MAX_STEPS_INTEGRATION = reg[1];
-	app_regs.REG_MOTOR2_MAX_STEPS_INTEGRATION = reg[2];
-	app_regs.REG_MOTOR3_MAX_STEPS_INTEGRATION = reg[3];
+	app_regs.REG_MOTOR0_MAX_POSITION = reg[0];
+	app_regs.REG_MOTOR1_MAX_POSITION = reg[1];
+	app_regs.REG_MOTOR2_MAX_POSITION = reg[2];
+	app_regs.REG_MOTOR3_MAX_POSITION = reg[3];
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++) refresh_motor_limits(i);
 
-	app_regs.REG_MOTORS_MAX_STEPS_INTEGRATION[0] = reg[0];
-	app_regs.REG_MOTORS_MAX_STEPS_INTEGRATION[1] = reg[1];
-	app_regs.REG_MOTORS_MAX_STEPS_INTEGRATION[2] = reg[2];
-	app_regs.REG_MOTORS_MAX_STEPS_INTEGRATION[3] = reg[3];
+	app_regs.REG_MAX_POSITION[0] = reg[0];
+	app_regs.REG_MAX_POSITION[1] = reg[1];
+	app_regs.REG_MAX_POSITION[2] = reg[2];
+	app_regs.REG_MAX_POSITION[3] = reg[3];
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR0_MAX_STEPS_INTEGRATION                                     */
+/* REG_MOTOR0_MAX_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTOR0_MAX_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTOR0_MAX_STEPS_INTEGRATION(void *a)
+void app_read_REG_MOTOR0_MAX_POSITION(void) {}
+bool app_write_REG_MOTOR0_MAX_POSITION(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
-	app_regs.REG_MOTOR0_MAX_STEPS_INTEGRATION = reg;
+	app_regs.REG_MOTOR0_MAX_POSITION = reg;
 	refresh_motor_limits(0);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR1_MAX_STEPS_INTEGRATION                                     */
+/* REG_MOTOR1_MAX_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTOR1_MAX_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTOR1_MAX_STEPS_INTEGRATION(void *a)
+void app_read_REG_MOTOR1_MAX_POSITION(void) {}
+bool app_write_REG_MOTOR1_MAX_POSITION(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
-	app_regs.REG_MOTOR1_MAX_STEPS_INTEGRATION = reg;
+	app_regs.REG_MOTOR1_MAX_POSITION = reg;
 	refresh_motor_limits(1);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR2_MAX_STEPS_INTEGRATION                                     */
+/* REG_MOTOR2_MAX_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTOR2_MAX_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTOR2_MAX_STEPS_INTEGRATION(void *a)
+void app_read_REG_MOTOR2_MAX_POSITION(void) {}
+bool app_write_REG_MOTOR2_MAX_POSITION(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
-	app_regs.REG_MOTOR2_MAX_STEPS_INTEGRATION = reg;
+	app_regs.REG_MOTOR2_MAX_POSITION = reg;
 	refresh_motor_limits(2);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR3_MAX_STEPS_INTEGRATION                                     */
+/* REG_MOTOR3_MAX_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTOR3_MAX_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTOR3_MAX_STEPS_INTEGRATION(void *a)
+void app_read_REG_MOTOR3_MAX_POSITION(void) {}
+bool app_write_REG_MOTOR3_MAX_POSITION(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
-	app_regs.REG_MOTOR3_MAX_STEPS_INTEGRATION = reg;
+	app_regs.REG_MOTOR3_MAX_POSITION = reg;
 	refresh_motor_limits(3);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTORS_MIN_STEPS_INTEGRATION                                     */
+/* REG_MIN_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTORS_MIN_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTORS_MIN_STEPS_INTEGRATION(void *a)
+void app_read_REG_MIN_POSITION(void) {}
+bool app_write_REG_MIN_POSITION(void *a)
 {
 	int32_t *reg = ((int32_t*)a);
 	
-	app_regs.REG_MOTOR0_MIN_STEPS_INTEGRATION = reg[0];
-	app_regs.REG_MOTOR1_MIN_STEPS_INTEGRATION = reg[1];
-	app_regs.REG_MOTOR2_MIN_STEPS_INTEGRATION = reg[2];
-	app_regs.REG_MOTOR3_MIN_STEPS_INTEGRATION = reg[3];
+	app_regs.REG_MOTOR0_MIN_POSITION = reg[0];
+	app_regs.REG_MOTOR1_MIN_POSITION = reg[1];
+	app_regs.REG_MOTOR2_MIN_POSITION = reg[2];
+	app_regs.REG_MOTOR3_MIN_POSITION = reg[3];
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++) refresh_motor_limits(i);
 
-	app_regs.REG_MOTORS_MIN_STEPS_INTEGRATION[0] = reg[0];
-	app_regs.REG_MOTORS_MIN_STEPS_INTEGRATION[1] = reg[1];
-	app_regs.REG_MOTORS_MIN_STEPS_INTEGRATION[2] = reg[2];
-	app_regs.REG_MOTORS_MIN_STEPS_INTEGRATION[3] = reg[3];
+	app_regs.REG_MIN_POSITION[0] = reg[0];
+	app_regs.REG_MIN_POSITION[1] = reg[1];
+	app_regs.REG_MIN_POSITION[2] = reg[2];
+	app_regs.REG_MIN_POSITION[3] = reg[3];
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR0_MIN_STEPS_INTEGRATION                                     */
+/* REG_MOTOR0_MIN_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTOR0_MIN_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTOR0_MIN_STEPS_INTEGRATION(void *a)
+void app_read_REG_MOTOR0_MIN_POSITION(void) {}
+bool app_write_REG_MOTOR0_MIN_POSITION(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
-	app_regs.REG_MOTOR0_MIN_STEPS_INTEGRATION = reg;
+	app_regs.REG_MOTOR0_MIN_POSITION = reg;
 	refresh_motor_limits(0);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR1_MIN_STEPS_INTEGRATION                                     */
+/* REG_MOTOR1_MIN_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTOR1_MIN_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTOR1_MIN_STEPS_INTEGRATION(void *a)
+void app_read_REG_MOTOR1_MIN_POSITION(void) {}
+bool app_write_REG_MOTOR1_MIN_POSITION(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
-	app_regs.REG_MOTOR1_MIN_STEPS_INTEGRATION = reg;
+	app_regs.REG_MOTOR1_MIN_POSITION = reg;
 	refresh_motor_limits(1);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR2_MIN_STEPS_INTEGRATION                                     */
+/* REG_MOTOR2_MIN_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTOR2_MIN_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTOR2_MIN_STEPS_INTEGRATION(void *a)
+void app_read_REG_MOTOR2_MIN_POSITION(void) {}
+bool app_write_REG_MOTOR2_MIN_POSITION(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
-	app_regs.REG_MOTOR2_MIN_STEPS_INTEGRATION = reg;
+	app_regs.REG_MOTOR2_MIN_POSITION = reg;
 	refresh_motor_limits(2);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR3_MIN_STEPS_INTEGRATION                                     */
+/* REG_MOTOR3_MIN_POSITION                                     */
 /************************************************************************/
-void app_read_REG_MOTOR3_MIN_STEPS_INTEGRATION(void) {}
-bool app_write_REG_MOTOR3_MIN_STEPS_INTEGRATION(void *a)
+void app_read_REG_MOTOR3_MIN_POSITION(void) {}
+bool app_write_REG_MOTOR3_MIN_POSITION(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
-	app_regs.REG_MOTOR3_MIN_STEPS_INTEGRATION = reg;
+	app_regs.REG_MOTOR3_MIN_POSITION = reg;
 	refresh_motor_limits(3);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTORS_IMMEDIATE_STEPS                                           */
+/* REG_STEP_RELATIVE                                           */
 /************************************************************************/
-void app_read_REG_MOTORS_IMMEDIATE_STEPS(void) {}
-bool app_write_REG_MOTORS_IMMEDIATE_STEPS(void *a)
+void app_read_REG_STEP_RELATIVE(void) {}
+bool app_write_REG_STEP_RELATIVE(void *a)
 {
 	int32_t *reg = ((int32_t*)a);
 	
@@ -1882,24 +1882,24 @@ bool app_write_REG_MOTORS_IMMEDIATE_STEPS(void *a)
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
 		if (reg[i] != 0 && homing_is_active(i)) return false;
 	
-	app_write_REG_MOTOR0_IMMEDIATE_STEPS(reg+0);
-	app_write_REG_MOTOR1_IMMEDIATE_STEPS(reg+1);
-	app_write_REG_MOTOR2_IMMEDIATE_STEPS(reg+2);
-	app_write_REG_MOTOR3_IMMEDIATE_STEPS(reg+3);
+	app_write_REG_MOTOR0_STEP_RELATIVE(reg+0);
+	app_write_REG_MOTOR1_STEP_RELATIVE(reg+1);
+	app_write_REG_MOTOR2_STEP_RELATIVE(reg+2);
+	app_write_REG_MOTOR3_STEP_RELATIVE(reg+3);
 
-	app_regs.REG_MOTORS_IMMEDIATE_STEPS[0] = reg[0];
-	app_regs.REG_MOTORS_IMMEDIATE_STEPS[1] = reg[1];
-	app_regs.REG_MOTORS_IMMEDIATE_STEPS[2] = reg[2];
-	app_regs.REG_MOTORS_IMMEDIATE_STEPS[3] = reg[3];
+	app_regs.REG_STEP_RELATIVE[0] = reg[0];
+	app_regs.REG_STEP_RELATIVE[1] = reg[1];
+	app_regs.REG_STEP_RELATIVE[2] = reg[2];
+	app_regs.REG_STEP_RELATIVE[3] = reg[3];
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR0_IMMEDIATE_STEPS                                           */
+/* REG_MOTOR0_STEP_RELATIVE                                           */
 /************************************************************************/
-void app_read_REG_MOTOR0_IMMEDIATE_STEPS(void) {}
-bool app_write_REG_MOTOR0_IMMEDIATE_STEPS(void *a)
+void app_read_REG_MOTOR0_STEP_RELATIVE(void) {}
+bool app_write_REG_MOTOR0_STEP_RELATIVE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1922,16 +1922,16 @@ bool app_write_REG_MOTOR0_IMMEDIATE_STEPS(void *a)
 		return false;   /* would exceed the CPU budget for pulse generation */
 	}
 
-	app_regs.REG_MOTOR0_IMMEDIATE_STEPS = *((int32_t*)a);
+	app_regs.REG_MOTOR0_STEP_RELATIVE = *((int32_t*)a);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR1_IMMEDIATE_STEPS                                           */
+/* REG_MOTOR1_STEP_RELATIVE                                           */
 /************************************************************************/
-void app_read_REG_MOTOR1_IMMEDIATE_STEPS(void) {}
-bool app_write_REG_MOTOR1_IMMEDIATE_STEPS(void *a)
+void app_read_REG_MOTOR1_STEP_RELATIVE(void) {}
+bool app_write_REG_MOTOR1_STEP_RELATIVE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1954,16 +1954,16 @@ bool app_write_REG_MOTOR1_IMMEDIATE_STEPS(void *a)
 		return false;   /* would exceed the CPU budget for pulse generation */
 	}
 
-	app_regs.REG_MOTOR1_IMMEDIATE_STEPS = *((int32_t*)a);
+	app_regs.REG_MOTOR1_STEP_RELATIVE = *((int32_t*)a);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR2_IMMEDIATE_STEPS                                           */
+/* REG_MOTOR2_STEP_RELATIVE                                           */
 /************************************************************************/
-void app_read_REG_MOTOR2_IMMEDIATE_STEPS(void) {}
-bool app_write_REG_MOTOR2_IMMEDIATE_STEPS(void *a)
+void app_read_REG_MOTOR2_STEP_RELATIVE(void) {}
+bool app_write_REG_MOTOR2_STEP_RELATIVE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -1986,16 +1986,16 @@ bool app_write_REG_MOTOR2_IMMEDIATE_STEPS(void *a)
 		return false;   /* would exceed the CPU budget for pulse generation */
 	}
 
-	app_regs.REG_MOTOR2_IMMEDIATE_STEPS = *((int32_t*)a);
+	app_regs.REG_MOTOR2_STEP_RELATIVE = *((int32_t*)a);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR3_IMMEDIATE_STEPS                                           */
+/* REG_MOTOR3_STEP_RELATIVE                                           */
 /************************************************************************/
-void app_read_REG_MOTOR3_IMMEDIATE_STEPS(void) {}
-bool app_write_REG_MOTOR3_IMMEDIATE_STEPS(void *a)
+void app_read_REG_MOTOR3_STEP_RELATIVE(void) {}
+bool app_write_REG_MOTOR3_STEP_RELATIVE(void *a)
 {
 	int32_t reg = *((int32_t*)a);
 
@@ -2018,16 +2018,16 @@ bool app_write_REG_MOTOR3_IMMEDIATE_STEPS(void *a)
 		return false;   /* would exceed the CPU budget for pulse generation */
 	}
 
-	app_regs.REG_MOTOR3_IMMEDIATE_STEPS = *((int32_t*)a);
+	app_regs.REG_MOTOR3_STEP_RELATIVE = *((int32_t*)a);
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_STOP_MOTORS_SUDENTLY                                             */
+/* REG_STOP_MOTORS                                             */
 /************************************************************************/
-void app_read_REG_STOP_MOTORS_SUDENTLY(void) {}
-bool app_write_REG_STOP_MOTORS_SUDENTLY(void *a)
+void app_read_REG_STOP_MOTORS(void) {}
+bool app_write_REG_STOP_MOTORS(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	
@@ -2037,25 +2037,25 @@ bool app_write_REG_STOP_MOTORS_SUDENTLY(void *a)
 	if (reg & B_MOTOR2) stop_rotation (2);
 	if (reg & B_MOTOR3) stop_rotation (3);
 
-	app_regs.REG_STOP_MOTORS_SUDENTLY = reg;
+	app_regs.REG_STOP_MOTORS = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_RESET_MOTORS_ERROR_DETECTION                                     */
+/* REG_RESET_MOTORS                                     */
 /************************************************************************/
-void app_read_REG_RESET_MOTORS_ERROR_DETECTION(void)
+void app_read_REG_RESET_MOTORS(void)
 {
-	//app_regs.REG_RESET_MOTORS_ERROR_DETECTION = 0;
+	//app_regs.REG_RESET_MOTORS = 0;
 
 }
 
-bool app_write_REG_RESET_MOTORS_ERROR_DETECTION(void *a)
+bool app_write_REG_RESET_MOTORS(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
-	app_regs.REG_RESET_MOTORS_ERROR_DETECTION = reg;
+	app_regs.REG_RESET_MOTORS = reg;
 	return true;
 }
 
@@ -2406,14 +2406,14 @@ bool app_write_REG_RESERVED16(void *a)
 
 
 /************************************************************************/
-/* REG_START_QUICK_MOVEMENT                                             */
+/* REG_TRIGGER_QUICK_MOVEMENT                                             */
 /************************************************************************/
-void app_read_REG_START_QUICK_MOVEMENT(void)
+void app_read_REG_TRIGGER_QUICK_MOVEMENT(void)
 {
-	app_regs.REG_START_QUICK_MOVEMENT = 0;
+	app_regs.REG_TRIGGER_QUICK_MOVEMENT = 0;
 }
 
-bool app_write_REG_START_QUICK_MOVEMENT(void *a)
+bool app_write_REG_TRIGGER_QUICK_MOVEMENT(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	int32_t pulses[2] = {0, 0};
@@ -2437,20 +2437,20 @@ bool app_write_REG_START_QUICK_MOVEMENT(void *a)
 	if (reg & B_MOTOR1) user_requested_steps[1] += pulses[0];
 	if (reg & B_MOTOR2) user_requested_steps[2] += pulses[1];
 
-	app_regs.REG_START_QUICK_MOVEMENT = reg;
+	app_regs.REG_TRIGGER_QUICK_MOVEMENT = reg;
 	return true;
 }
 
 
 /************************************************************************/
-/* REG_MOTOR1_QUICK_PULSE_DISTANCE                                      */
+/* REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE                                      */
 /************************************************************************/
-void app_read_REG_MOTOR1_QUICK_PULSE_DISTANCE(void) {}
-bool app_write_REG_MOTOR1_QUICK_PULSE_DISTANCE(void *a)
+void app_read_REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE(void) {}
+bool app_write_REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR1_QUICK_PULSE_DISTANCE = reg;
+	app_regs.REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE = reg;
 	
 	//m1_recalc_internal_paramenters();
 	
@@ -2459,14 +2459,14 @@ bool app_write_REG_MOTOR1_QUICK_PULSE_DISTANCE(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR2_QUICK_PULSE_DISTANCE                                      */
+/* REG_MOTOR2_QUICK_MOVEMENT_PULSE_DISTANCE                                      */
 /************************************************************************/
-void app_read_REG_MOTOR2_QUICK_PULSE_DISTANCE(void) {}
-bool app_write_REG_MOTOR2_QUICK_PULSE_DISTANCE(void *a)
+void app_read_REG_MOTOR2_QUICK_MOVEMENT_PULSE_DISTANCE(void) {}
+bool app_write_REG_MOTOR2_QUICK_MOVEMENT_PULSE_DISTANCE(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR2_QUICK_PULSE_DISTANCE = reg;
+	app_regs.REG_MOTOR2_QUICK_MOVEMENT_PULSE_DISTANCE = reg;
 	
 	//m2_recalc_internal_paramenters();
 	
@@ -2475,14 +2475,14 @@ bool app_write_REG_MOTOR2_QUICK_PULSE_DISTANCE(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR1_QUICK_NOMINAL_SPEED                                       */
+/* REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED                                       */
 /************************************************************************/
-void app_read_REG_MOTOR1_QUICK_NOMINAL_SPEED(void) {}
-bool app_write_REG_MOTOR1_QUICK_NOMINAL_SPEED(void *a)
+void app_read_REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED(void) {}
+bool app_write_REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR1_QUICK_NOMINAL_SPEED = reg;
+	app_regs.REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED = reg;
 	
 	//m1_recalc_internal_paramenters();
 	
@@ -2491,14 +2491,14 @@ bool app_write_REG_MOTOR1_QUICK_NOMINAL_SPEED(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR2_QUICK_NOMINAL_SPEED                                       */
+/* REG_MOTOR2_QUICK_MOVEMENT_NOMINAL_SPEED                                       */
 /************************************************************************/
-void app_read_REG_MOTOR2_QUICK_NOMINAL_SPEED(void) {}
-bool app_write_REG_MOTOR2_QUICK_NOMINAL_SPEED(void *a)
+void app_read_REG_MOTOR2_QUICK_MOVEMENT_NOMINAL_SPEED(void) {}
+bool app_write_REG_MOTOR2_QUICK_MOVEMENT_NOMINAL_SPEED(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR2_QUICK_NOMINAL_SPEED = reg;
+	app_regs.REG_MOTOR2_QUICK_MOVEMENT_NOMINAL_SPEED = reg;
 	
 	//m2_recalc_internal_paramenters();
 	
@@ -2507,14 +2507,14 @@ bool app_write_REG_MOTOR2_QUICK_NOMINAL_SPEED(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR1_QUICK_START_SPEED                                         */
+/* REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED                                         */
 /************************************************************************/
-void app_read_REG_MOTOR1_QUICK_START_SPEED(void) {}
-bool app_write_REG_MOTOR1_QUICK_START_SPEED(void *a)
+void app_read_REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED(void) {}
+bool app_write_REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR1_QUICK_START_SPEED = reg;
+	app_regs.REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED = reg;
 	
 	//m1_recalc_internal_paramenters();
 	
@@ -2523,14 +2523,14 @@ bool app_write_REG_MOTOR1_QUICK_START_SPEED(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR2_QUICK_START_SPEED                                         */
+/* REG_MOTOR2_QUICK_MOVEMENT_INITIAL_SPEED                                         */
 /************************************************************************/
-void app_read_REG_MOTOR2_QUICK_START_SPEED(void) {}
-bool app_write_REG_MOTOR2_QUICK_START_SPEED(void *a)
+void app_read_REG_MOTOR2_QUICK_MOVEMENT_INITIAL_SPEED(void) {}
+bool app_write_REG_MOTOR2_QUICK_MOVEMENT_INITIAL_SPEED(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR2_QUICK_START_SPEED = reg;
+	app_regs.REG_MOTOR2_QUICK_MOVEMENT_INITIAL_SPEED = reg;
 	
 	//m2_recalc_internal_paramenters();
 	
@@ -2539,14 +2539,14 @@ bool app_write_REG_MOTOR2_QUICK_START_SPEED(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR1_QUICK_ACCELERATION                                        */
+/* REG_MOTOR1_QUICK_MOVEMENT_ACCELERATION                                        */
 /************************************************************************/
-void app_read_REG_MOTOR1_QUICK_ACCELERATION(void) {}
-bool app_write_REG_MOTOR1_QUICK_ACCELERATION(void *a)
+void app_read_REG_MOTOR1_QUICK_MOVEMENT_ACCELERATION(void) {}
+bool app_write_REG_MOTOR1_QUICK_MOVEMENT_ACCELERATION(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR1_QUICK_ACCELERATION = reg;
+	app_regs.REG_MOTOR1_QUICK_MOVEMENT_ACCELERATION = reg;
 	
 	//m1_recalc_internal_paramenters();
 	
@@ -2555,14 +2555,14 @@ bool app_write_REG_MOTOR1_QUICK_ACCELERATION(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR2_QUICK_ACCELERATION                                        */
+/* REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION                                        */
 /************************************************************************/
-void app_read_REG_MOTOR2_QUICK_ACCELERATION(void) {}
-bool app_write_REG_MOTOR2_QUICK_ACCELERATION(void *a)
+void app_read_REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION(void) {}
+bool app_write_REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR2_QUICK_ACCELERATION = reg;
+	app_regs.REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION = reg;
 	
 	//m2_recalc_internal_paramenters();
 	
@@ -2571,14 +2571,14 @@ bool app_write_REG_MOTOR2_QUICK_ACCELERATION(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR1_QUICK_DISTANCE                                            */
+/* REG_MOTOR1_QUICK_MOVEMENT_DISTANCE                                            */
 /************************************************************************/
-void app_read_REG_MOTOR1_QUICK_DISTANCE(void) {}
-bool app_write_REG_MOTOR1_QUICK_DISTANCE(void *a)
+void app_read_REG_MOTOR1_QUICK_MOVEMENT_DISTANCE(void) {}
+bool app_write_REG_MOTOR1_QUICK_MOVEMENT_DISTANCE(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR1_QUICK_DISTANCE = reg;
+	app_regs.REG_MOTOR1_QUICK_MOVEMENT_DISTANCE = reg;
 	
 	//m1_recalc_internal_paramenters();
 	
@@ -2587,14 +2587,14 @@ bool app_write_REG_MOTOR1_QUICK_DISTANCE(void *a)
 
 
 /************************************************************************/
-/* REG_MOTOR2_QUICK_DISTANCE                                            */
+/* REG_MOTOR2_QUICK_MOVEMENT_DISTANCE                                            */
 /************************************************************************/
-void app_read_REG_MOTOR2_QUICK_DISTANCE(void) {}
-bool app_write_REG_MOTOR2_QUICK_DISTANCE(void *a)
+void app_read_REG_MOTOR2_QUICK_MOVEMENT_DISTANCE(void) {}
+bool app_write_REG_MOTOR2_QUICK_MOVEMENT_DISTANCE(void *a)
 {
 	float reg = *((float*)a);
 
-	app_regs.REG_MOTOR2_QUICK_DISTANCE = reg;
+	app_regs.REG_MOTOR2_QUICK_MOVEMENT_DISTANCE = reg;
 	
 	//m1_recalc_internal_paramenters();
 	

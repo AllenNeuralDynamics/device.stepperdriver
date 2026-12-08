@@ -1,0 +1,458 @@
+%YAML 1.1
+---
+# yaml-language-server: $schema=https://harp-tech.org/draft-02/schema/ios.json
+ENCODER0_A:
+  port: PORTD
+  pinNumber: 4
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: "off"
+  description: Encoder 0 A
+ENCODER0_B:
+  port: PORTD
+  pinNumber: 5
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: "off"
+  description: Encoder 0 B
+ENCODER1_A:
+  port: PORTE
+  pinNumber: 4
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: "off"
+  description: Encoder 1 A
+ENCODER1_B:
+  port: PORTE
+  pinNumber: 5
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: "off"
+  description: Encoder 1 B
+ENCODER2_A:
+  port: PORTF
+  pinNumber: 4
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: "off"
+  description: Encoder 2 A
+ENCODER2_B:
+  port: PORTF
+  pinNumber: 5
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: "off"
+  description: Encoder 3 B
+INPUT0:
+  port: PORTK
+  pinNumber: 5
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: low
+  interruptNumber: 0
+  description: Digital input 0
+INPUT1:
+  port: PORTQ
+  pinNumber: 2
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: low
+  interruptNumber: 0
+  description: Digital input 1
+INPUT2:
+  port: PORTC
+  pinNumber: 5
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: low
+  interruptNumber: 0
+  description: Digital input 2
+INPUT3:
+  port: PORTH
+  pinNumber: 7
+  direction: input
+  pinMode: pullup
+  triggerMode: toggle
+  interruptPriority: low
+  interruptNumber: 0
+  description: Digital input 3
+ERROR_M0:
+  port: PORTC
+  pinNumber: 2
+  direction: input
+  pinMode: pullup
+  triggerMode: falling
+  interruptPriority: low
+  interruptNumber: 1
+  description: Error report for motor 0
+ERROR_M1:
+  port: PORTD
+  pinNumber: 2
+  direction: input
+  pinMode: pullup
+  triggerMode: falling
+  interruptPriority: low
+  interruptNumber: 1
+  description: Error report for motor 1
+ERROR_M2:
+  port: PORTE
+  pinNumber: 2
+  direction: input
+  pinMode: pullup
+  triggerMode: falling
+  interruptPriority: low
+  interruptNumber: 1
+  description: Error report for motor 2
+ERROR_M3:
+  port: PORTJ
+  pinNumber: 5
+  direction: input
+  pinMode: pullup
+  triggerMode: falling
+  interruptPriority: low
+  interruptNumber: 1
+  description: Error report for motor 3
+EMERGENCY:
+  port: PORTQ
+  pinNumber: 0
+  direction: input
+  pinMode: tristate
+  triggerMode: toggle
+  interruptPriority: low
+  interruptNumber: 1
+  description: Emergency input
+LED_STATE:
+  port: PORTA
+  pinNumber: 6
+  direction: output
+  allowRead: true
+  initialState: low
+  description: State LED
+LED_POWER:
+  port: PORTJ
+  pinNumber: 2
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Power LED
+LED_M0:
+  port: PORTH
+  pinNumber: 3
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 LED
+LED_M1:
+  port: PORTH
+  pinNumber: 4
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 LED
+LED_M2:
+  port: PORTJ
+  pinNumber: 0
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 LED
+LED_M3:
+  port: PORTQ
+  pinNumber: 1
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 LED (DON'T USE YET)
+STEP_M0:
+  port: PORTC
+  pinNumber: 0
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 step control
+STEP_M1:
+  port: PORTD
+  pinNumber: 0
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 step control
+STEP_M2:
+  port: PORTE
+  pinNumber: 0
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 step control
+STEP_M3:
+  port: PORTF
+  pinNumber: 0
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 step control
+DIR_M0:
+  port: PORTC
+  pinNumber: 1
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 direction control
+DIR_M1:
+  port: PORTD
+  pinNumber: 1
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 direction control
+DIR_M2:
+  port: PORTE
+  pinNumber: 1
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 direction control
+DIR_M3:
+  port: PORTF
+  pinNumber: 1
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 direction control
+CFG0_M0:
+  port: PORTA
+  pinNumber: 0
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 configuration pin 0
+CFG1_M0:
+  port: PORTA
+  pinNumber: 1
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 configuration pin 1
+CFG2_M0:
+  port: PORTA
+  pinNumber: 2
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 configuration pin 2
+CFG3_M0:
+  port: PORTA
+  pinNumber: 3
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 configuration pin 3
+CFG5_M0:
+  port: PORTA
+  pinNumber: 5
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 configuration pin 5
+CFG6_M0:
+  port: PORTA
+  pinNumber: 7
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 configuration pin 6
+CFG7_M0:
+  port: PORTC
+  pinNumber: 4
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 0 configuration pin 7
+DRIVE_ENABLE_M0:
+  port: PORTC
+  pinNumber: 3
+  direction: output
+  allowRead: true
+  initialState: low
+  invert: true
+  description: Motor 0 drive enable
+CFG0_M1:
+  port: PORTB
+  pinNumber: 0
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 configuration pin 0
+CFG1_M1:
+  port: PORTB
+  pinNumber: 1
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 configuration pin 1
+CFG2_M1:
+  port: PORTB
+  pinNumber: 2
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 configuration pin 2
+CFG3_M1:
+  port: PORTB
+  pinNumber: 3
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 configuration pin 3
+CFG5_M1:
+  port: PORTB
+  pinNumber: 5
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 configuration pin 5
+CFG6_M1:
+  port: PORTB
+  pinNumber: 6
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 configuration pin 6
+CFG7_M1:
+  port: PORTB
+  pinNumber: 7
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 1 configuration pin 7
+DRIVE_ENABLE_M1:
+  port: PORTD
+  pinNumber: 3
+  direction: output
+  allowRead: true
+  initialState: low
+  invert: true
+  description: Motor 1 drive enable
+CFG0_M2:
+  port: PORTD
+  pinNumber: 6
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 configuration pin 0
+CFG1_M2:
+  port: PORTD
+  pinNumber: 7
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 configuration pin 1
+CFG2_M2:
+  port: PORTE
+  pinNumber: 6
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 configuration pin 2
+CFG3_M2:
+  port: PORTE
+  pinNumber: 7
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 configuration pin 3
+CFG5_M2:
+  port: PORTH
+  pinNumber: 1
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 configuration pin 5
+CFG6_M2:
+  port: PORTH
+  pinNumber: 2
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 configuration pin 6
+CFG7_M2:
+  port: PORTH
+  pinNumber: 5
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 2 configuration pin 7
+DRIVE_ENABLE_M2:
+  port: PORTE
+  pinNumber: 3
+  direction: output
+  allowRead: true
+  initialState: low
+  invert: true
+  description: Motor 2 drive enable
+CFG0_M3:
+  port: PORTH
+  pinNumber: 6
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 configuration pin 0
+CFG1_M3:
+  port: PORTJ
+  pinNumber: 1
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 configuration pin 1
+CFG2_M3:
+  port: PORTJ
+  pinNumber: 3
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 configuration pin 2
+CFG3_M3:
+  port: PORTJ
+  pinNumber: 4
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 configuration pin 3
+CFG5_M3:
+  port: PORTJ
+  pinNumber: 7
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 configuration pin 5
+CFG6_M3:
+  port: PORTK
+  pinNumber: 3
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 configuration pin 6
+CFG7_M3:
+  port: PORTK
+  pinNumber: 4
+  direction: output
+  allowRead: true
+  initialState: low
+  description: Motor 3 configuration pin 7
+DRIVE_ENABLE_M3:
+  port: PORTF
+  pinNumber: 7
+  direction: output
+  allowRead: true
+  initialState: low
+  invert: true
+  description: Motor 3 drive enable

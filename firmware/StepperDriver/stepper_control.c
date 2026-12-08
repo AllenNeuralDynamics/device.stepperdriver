@@ -87,7 +87,7 @@ static uint16_t reg_u16(const uint16_t *base, uint8_t i) { return base[i]; }
 
 static void load_motor_profile(uint8_t i)
 {
-	uint16_t nominal = reg_u16(&app_regs.REG_MOTOR0_NOMINAL_STEP_INTERVAL, i);
+	uint16_t nominal = reg_u16(&app_regs.REG_MOTOR0_STEP_INTERVAL, i);
 	uint16_t start   = reg_u16(&app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL, i);
 	uint32_t accel   = (&app_regs.REG_MOTOR0_ACCELERATION)[i];
 	motion_set_profile_us(i, nominal, start, accel);
@@ -103,8 +103,8 @@ void refresh_motor_profile(uint8_t i)
 void refresh_motor_limits(uint8_t i)
 {
 	if (i >= MOTION_MOTORS) return;
-	motion_set_limits(i, (&app_regs.REG_MOTOR0_MIN_STEPS_INTEGRATION)[i],
-	                     (&app_regs.REG_MOTOR0_MAX_STEPS_INTEGRATION)[i]);
+	motion_set_limits(i, (&app_regs.REG_MOTOR0_MIN_POSITION)[i],
+	                     (&app_regs.REG_MOTOR0_MAX_POSITION)[i]);
 }
 
 bool initialize_motors(void)
@@ -145,11 +145,11 @@ bool motor_is_moving(uint8_t i)
 
 void send_motors_stopped_event(uint8_t motor_stop_bit_mask)
 {
-	app_regs.REG_MOTORS_STOPPED = (uint8_t)(motor_stop_bit_mask << 4);
+	app_regs.REG_MOTOR_STOPPED = (uint8_t)(motor_stop_bit_mask << 4);
 	for (uint8_t i = 0; i < MOTION_MOTORS; i++) {
-		if (!motion_is_running(i)) app_regs.REG_MOTORS_STOPPED |= (uint8_t)(1 << i);
+		if (!motion_is_running(i)) app_regs.REG_MOTOR_STOPPED |= (uint8_t)(1 << i);
 	}
-	core_func_send_event(ADD_REG_MOTORS_STOPPED, true);
+	core_func_send_event(ADD_REG_MOTOR_STOPPED, true);
 }
 
 int32_t user_sent_request(int32_t requested_steps, uint8_t i)

@@ -270,10 +270,10 @@ void core_callback_t_before_exec(void)
 	
 	if (encoders_enabled_mask)
 	{
-		if ((app_regs.REG_ENCODERS_UPDATE_RATE == GM_RATE_500HZ && ((acquisition_counter & 3) == 0)) ||
-			(app_regs.REG_ENCODERS_UPDATE_RATE == GM_RATE_250HZ && ((acquisition_counter & 7) == 0)) ||
-			(app_regs.REG_ENCODERS_UPDATE_RATE == GM_RATE_200HZ && ((acquisition_counter % 10) == 0)) ||
-			(app_regs.REG_ENCODERS_UPDATE_RATE == GM_RATE_100HZ && ((acquisition_counter % 20) == 0)))
+		if ((app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE500_HZ && ((acquisition_counter & 3) == 0)) ||
+			(app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE250_HZ && ((acquisition_counter & 7) == 0)) ||
+			(app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE200_HZ && ((acquisition_counter % 10) == 0)) ||
+			(app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE100_HZ && ((acquisition_counter % 20) == 0)))
 		{
 			if (encoders_enabled_mask & B_ENCODER2)
 			{
@@ -311,7 +311,7 @@ void core_callback_t_before_exec(void)
 	
 	if (enable_counter)
 	{
-		if ((read_EMERGENCY == false && app_regs.REG_EMERGENCY_DETECTION_MODE == GM_CLOSED) || (read_EMERGENCY == true && app_regs.REG_EMERGENCY_DETECTION_MODE == GM_OPEN))
+		if ((read_EMERGENCY == false && app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_CLOSED) || (read_EMERGENCY == true && app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_OPEN))
 		{		
 			if ((acquisition_counter % 20) == 0) // 100 Hz meaning 10 ms period
 			{
@@ -370,11 +370,11 @@ void core_callback_t_before_exec(void)
 }
 void core_callback_t_after_exec(void)
 {
-	if (app_regs.REG_ACCUMULATED_STEPS_UPDATE_RATE != GM_AS_DISABLED)
+	if (app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE != GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_DISABLED)
 	{	
-		if ((app_regs.REG_ACCUMULATED_STEPS_UPDATE_RATE == GM_AS_RATE_10HZ  && ((acquisition_counter % 200) == 0)) ||
-			(app_regs.REG_ACCUMULATED_STEPS_UPDATE_RATE == GM_AS_RATE_50HZ  && ((acquisition_counter % 40)  == 0)) ||
-			(app_regs.REG_ACCUMULATED_STEPS_UPDATE_RATE == GM_AS_RATE_100HZ && ((acquisition_counter % 20)  == 0)))
+		if ((app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE == GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_RATE10_HZ  && ((acquisition_counter % 200) == 0)) ||
+			(app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE == GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_RATE50_HZ  && ((acquisition_counter % 40)  == 0)) ||
+			(app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE == GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_RATE100_HZ && ((acquisition_counter % 20)  == 0)))
 		{
 			core_func_send_event(ADD_REG_ACCUMULATED_STEPS, true);
 		}
