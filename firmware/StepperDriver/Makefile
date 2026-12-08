@@ -31,8 +31,8 @@ DEPS = $(OBJS:.o=.d)
 # relaxed branches). -std=gnu99 matches the dialect the old Atmel toolchain used.
 CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -g2 -std=gnu99 -Wall \
           -funsigned-char -funsigned-bitfields -fpack-struct -fshort-enums \
-          -mrelax -MMD -MP -I.
-LDFLAGS = -mmcu=$(MCU) -mrelax -L. -l$(CORELIB) -lm
+          -mrelax -MMD -MP -I. -Icore
+LDFLAGS = -mmcu=$(MCU) -mrelax -Lcore -l$(CORELIB) -lm
 
 ELF = $(BUILD)/$(TARGET).elf
 HEX = $(BUILD)/$(TARGET).hex
@@ -70,7 +70,7 @@ $(BUILD):
 $(BUILD)/%.o: %.c | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(ELF): $(OBJS) lib$(CORELIB).a
+$(ELF): $(OBJS) core/lib$(CORELIB).a
 	$(CC) -o $@ $(OBJS) $(LDFLAGS)
 
 $(HEX): $(ELF)

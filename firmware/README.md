@@ -19,7 +19,7 @@ somewhere else: `make AVR_BIN=/path/to/bin`.
 ## Build
 
 ```sh
-cd Firmware/StepperDriver
+cd firmware/StepperDriver
 make            # -> build/StepperDriver.hex plus the Harp-named release copy
                 #    build/StepperDriver-fw1.0-harp1.15-hw1.0-ass0.hex
 make HW=1.1     # same, for the revision 1.1 boards (enable-line/USB-C protection); the

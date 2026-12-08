@@ -5,7 +5,7 @@ They need [uv](https://docs.astral.sh/uv/) (`brew install uv`); each script decl
 dependencies (`harp`, `pyserial`) inline, so `uv run` creates the environment on first use.
 
 ```sh
-cd Firmware/tests/hw
+cd firmware/tests/hw
 uv run 01_identify.py              # finds the first /dev/tty.usbserial-*; or --port ...
 uv run 02_move_and_check.py --motor 1 --steps 4000
 uv run 02_move_and_check.py --motor 1 --steps 12000 --speed-us 12.5 --accel 2000000   # 15 mm at 100 mm/s
