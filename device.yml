@@ -599,7 +599,7 @@ registers:
   Reserved8: &reserved_unused
     address: 121
     visibility: private
-    type: U8
+    type: U16
     access: Read
     description: Reserved register.
   Reserved9:
@@ -620,12 +620,15 @@ registers:
   Reserved14:
     <<: *reserved_unused
     address: 127
+    type: S16
   Reserved15:
     <<: *reserved_unused
     address: 128
+    type: S16
   Reserved16:
     <<: *reserved_unused
     address: 129
+    type: U8
 
   ##################################
   # Quick movement
