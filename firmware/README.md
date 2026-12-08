@@ -2,19 +2,28 @@
 
 Firmware for the Harp Stepper Driver (ATxmega128A1U, four TMC2210 step/dir drivers).
 The Microchip Studio project is `StepperDriver/StepperDriver.cproj`; this README covers
-the command-line workflow on macOS/Linux, which needs no Microchip tools.
+the command-line workflow with `make`, which works on Windows (Git Bash), macOS and Linux.
 
-## One-time setup (macOS)
+## One-time setup
+
+**Windows.** Install [Git for Windows](https://gitforwindows.org/) (for Git Bash), GNU Make, and
+the [Microchip AVR 8-bit toolchain](https://www.microchip.com/en-us/tools-resources/develop/microchip-studio/gcc-compilers),
+which Microchip Studio also installs. CI builds with version 3.6.2. Put its `bin` folder on
+`PATH`.
+
+**macOS.**
 
 ```sh
 brew install avr-gcc@15 avr-binutils uv       # compiler + objcopy/size (avr-gcc@15 is keg-only); uv runs the Python tests
-dotnet tool install -g Harp.Toolkit            # flashes .hex files over the USB serial port
-dotnet tool install -g dotnet-t4               # only needed to regenerate the Bonsai interface
-export PATH="$HOME/.dotnet/tools:$PATH"        # add to ~/.zshrc so harp.toolkit is found
 ```
 
-The Makefile looks for the compiler at `/opt/homebrew/opt/avr-gcc@15/bin`. If yours is
-somewhere else: `make AVR_BIN=/path/to/bin`.
+The Makefile uses Homebrew's keg-only `/opt/homebrew/opt/avr-gcc@15/bin` when it exists,
+and otherwise `avr-gcc` from `PATH`. To pick another compiler: `make AVR_BIN=/path/to/bin`.
+
+**All platforms.** From the repository root, `dotnet tool restore` installs the pinned
+`harp.toolkit`, which flashes .hex files and regenerates code from `device.yml`. To flash
+from anywhere, also `dotnet tool install -g Harp.Toolkit` and add `~/.dotnet/tools` to
+`PATH`.
 
 ## Build
 
@@ -114,8 +123,19 @@ package (https://github.com/harp-tech/python) on first use:
 cd tests/hw && uv run 01_identify.py
 ```
 
-## Regenerating the Bonsai interface after a `device.yml` change
+## Regenerating code after a `device.yml` or `ios.yml` change
+
+The firmware headers (`app.h`, `app_funcs.h`, `app_ios_and_regs.h`) and the .NET and
+Python interfaces are generated. CI regenerates them and fails if the committed files
+differ. From the repository root:
 
 ```sh
-dotnet build ../Generators/Generators.csproj
+dotnet tool restore
+dotnet harp.toolkit generate firmware atxmega --ios firmware/StepperDriver/ios.yml -o firmware/StepperDriver
+dotnet harp.toolkit generate interface csharp -o software/dotnet/Harp.StepperDriver
+dotnet harp.toolkit generate interface python --package -o software/python/src/harp/device/stepperdriver
 ```
+
+Don't edit the generated headers by hand. Pin definitions live in `StepperDriver/ios.yml`.
+The register handlers in `app_funcs.c` and the pin setup in `app_ios_and_regs.c` stay
+hand-written.

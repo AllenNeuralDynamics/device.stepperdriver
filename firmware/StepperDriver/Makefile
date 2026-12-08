@@ -1,4 +1,4 @@
-# Harp StepperDriver firmware - command-line build (macOS/Linux, avr-gcc).
+# Harp StepperDriver firmware - command-line build (Windows with Git Bash, macOS, Linux; avr-gcc).
 # The Microchip Studio project (StepperDriver.cproj) is still valid; this Makefile
 # mirrors its Debug configuration flags so both produce equivalent binaries.
 #
@@ -8,10 +8,12 @@
 #   make flash PORT=/dev/tty.usbserial-XXXX   flash with Harp Toolkit over USB
 #   make clean        delete the build outputs (explicit list, no wildcards)
 #
-# Toolchain: Homebrew `avr-gcc@15` is keg-only; override AVR_BIN if yours lives elsewhere.
+# Toolchain: avr-gcc and binutils from PATH, e.g. the Microchip AVR 8-bit toolchain that
+# Microchip Studio installs (CI uses version 3.6.2). Homebrew `avr-gcc@15` on macOS is
+# keg-only, so its directory is used when it exists; set AVR_BIN to use another avr-gcc.
 
-AVR_BIN  ?= /opt/homebrew/opt/avr-gcc@15/bin
-CC        = $(AVR_BIN)/avr-gcc
+AVR_BIN  ?= $(wildcard /opt/homebrew/opt/avr-gcc@15/bin)
+CC        = $(if $(AVR_BIN),$(AVR_BIN)/)avr-gcc
 OBJCOPY  ?= avr-objcopy
 OBJDUMP  ?= avr-objdump
 SIZE     ?= avr-size
