@@ -102,6 +102,7 @@ static void load_motor_profile(uint8_t i)
 static uint8_t reg_pending;     /* registers changed, update not started */
 static uint8_t quick_pending;   /* Quick move: profile from the Quick registers, not started */
 static uint8_t quick_busy;      /* Quick profile requested or staging (Quick registers locked) */
+static uint8_t legacy_pending;  /* StepAccelerationInterval written: Acceleration not converted yet */
 static uint8_t stage_next;
 
 static uint16_t effective_nominal_us(uint16_t nominal, uint16_t start) { return nominal > start ? start : nominal; }
@@ -139,16 +140,43 @@ void quick_profile_request(uint8_t i, uint16_t cost)
 
 bool quick_profile_busy(uint8_t i) { return (quick_busy & (1u << i)) != 0; }
 
+void legacy_accel_request(uint8_t i)
+{
+	if (i >= MOTION_MOTORS) return;
+	legacy_pending |= (uint8_t)(1u << i);
+	refresh_motor_profile(i);   /* hold the motor; staged once Acceleration is converted */
+}
+
+void legacy_accel_cancel(uint8_t i)
+{
+	if (i < MOTION_MOTORS) legacy_pending &= (uint8_t)~(1u << i);
+}
+
 static void stage_done(uint8_t i)
 {
 	uint8_t bit = (uint8_t)(1u << i);
-	if ((reg_pending | quick_pending) & bit) return;   /* another update queued: keep holding */
+	if ((reg_pending | quick_pending | legacy_pending) & bit) return;   /* another update queued: keep holding */
 	quick_busy &= (uint8_t)~bit;
 	motion_hold(i, false);
 }
 
 void profile_stage_tick(void)
 {
+	/* StepAccelerationInterval (deprecated): convert to Acceleration in a step of
+	 * its own (one float divide), then stage the profile like any other write. */
+	if (legacy_pending) {
+		for (uint8_t i = 0; i < MOTION_MOTORS; i++) {
+			uint8_t bit = (uint8_t)(1u << i);
+			if (!(legacy_pending & bit)) continue;
+			legacy_pending &= (uint8_t)~bit;
+			(&app_regs.REG_MOTOR0_ACCELERATION)[i] =
+				motion_legacy_accel(reg_u16(&app_regs.REG_MOTOR0_STEP_INTERVAL, i),
+				                    reg_u16(&app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL, i),
+				                    reg_u16(&app_regs.REG_MOTOR0_STEP_ACCELERATION_INTERVAL, i));
+			refresh_motor_profile(i);   /* (re)stage with the new value, or nothing while homing */
+			return;
+		}
+	}
 	if (motion_stage_busy()) {
 		uint8_t i = motion_stage_step();
 		if (i != 0xFF) stage_done(i);

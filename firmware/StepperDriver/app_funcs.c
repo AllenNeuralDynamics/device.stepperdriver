@@ -1046,11 +1046,11 @@ bool app_write_REG_MOTOR0_STEP_ACCELERATION_INTERVAL(void *a)
 	if (reg > 2000) return false;
 	
 	
-	/* Deprecated register: convert to the equivalent constant acceleration */
+	/* Deprecated register: converted to the equivalent constant acceleration
+	 * (Acceleration) in a staged step, about 0.5 ms later */
 	if (quick_profile_busy(0)) return false;
 	app_regs.REG_MOTOR0_STEP_ACCELERATION_INTERVAL = reg;
-	app_regs.REG_MOTOR0_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR0_STEP_INTERVAL, app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL, reg);
-	refresh_motor_profile(0);
+	legacy_accel_request(0);
 	return true;
 }
 
@@ -1067,11 +1067,11 @@ bool app_write_REG_MOTOR1_STEP_ACCELERATION_INTERVAL(void *a)
 	if (reg > 2000) return false;
 	
 	
-	/* Deprecated register: convert to the equivalent constant acceleration */
+	/* Deprecated register: converted to the equivalent constant acceleration
+	 * (Acceleration) in a staged step, about 0.5 ms later */
 	if (quick_profile_busy(1)) return false;
 	app_regs.REG_MOTOR1_STEP_ACCELERATION_INTERVAL = reg;
-	app_regs.REG_MOTOR1_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR1_STEP_INTERVAL, app_regs.REG_MOTOR1_MAXIMUM_STEP_INTERVAL, reg);
-	refresh_motor_profile(1);
+	legacy_accel_request(1);
 	return true;
 }
 
@@ -1088,11 +1088,11 @@ bool app_write_REG_MOTOR2_STEP_ACCELERATION_INTERVAL(void *a)
 	if (reg > 2000) return false;
 	
 	
-	/* Deprecated register: convert to the equivalent constant acceleration */
+	/* Deprecated register: converted to the equivalent constant acceleration
+	 * (Acceleration) in a staged step, about 0.5 ms later */
 	if (quick_profile_busy(2)) return false;
 	app_regs.REG_MOTOR2_STEP_ACCELERATION_INTERVAL = reg;
-	app_regs.REG_MOTOR2_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR2_STEP_INTERVAL, app_regs.REG_MOTOR2_MAXIMUM_STEP_INTERVAL, reg);
-	refresh_motor_profile(2);
+	legacy_accel_request(2);
 	return true;
 }
 
@@ -1109,11 +1109,11 @@ bool app_write_REG_MOTOR3_STEP_ACCELERATION_INTERVAL(void *a)
 	if (reg > 2000) return false;
 	
 	
-	/* Deprecated register: convert to the equivalent constant acceleration */
+	/* Deprecated register: converted to the equivalent constant acceleration
+	 * (Acceleration) in a staged step, about 0.5 ms later */
 	if (quick_profile_busy(3)) return false;
 	app_regs.REG_MOTOR3_STEP_ACCELERATION_INTERVAL = reg;
-	app_regs.REG_MOTOR3_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR3_STEP_INTERVAL, app_regs.REG_MOTOR3_MAXIMUM_STEP_INTERVAL, reg);
-	refresh_motor_profile(3);
+	legacy_accel_request(3);
 	return true;
 }
 
@@ -2698,6 +2698,7 @@ bool app_write_REG_MOTOR0_ACCELERATION(void *a)
 	if (quick_profile_busy(0)) return false;
 
 	app_regs.REG_MOTOR0_ACCELERATION = reg;
+	legacy_accel_cancel(0);
 	refresh_motor_profile(0);
 	return true;
 }
@@ -2716,6 +2717,7 @@ bool app_write_REG_MOTOR1_ACCELERATION(void *a)
 	if (quick_profile_busy(1)) return false;
 
 	app_regs.REG_MOTOR1_ACCELERATION = reg;
+	legacy_accel_cancel(1);
 	refresh_motor_profile(1);
 	return true;
 }
@@ -2734,6 +2736,7 @@ bool app_write_REG_MOTOR2_ACCELERATION(void *a)
 	if (quick_profile_busy(2)) return false;
 
 	app_regs.REG_MOTOR2_ACCELERATION = reg;
+	legacy_accel_cancel(2);
 	refresh_motor_profile(2);
 	return true;
 }
@@ -2752,6 +2755,7 @@ bool app_write_REG_MOTOR3_ACCELERATION(void *a)
 	if (quick_profile_busy(3)) return false;
 
 	app_regs.REG_MOTOR3_ACCELERATION = reg;
+	legacy_accel_cancel(3);
 	refresh_motor_profile(3);
 	return true;
 }

@@ -76,9 +76,11 @@ p.add_argument("--steps", type=int, default=4000)
 p.add_argument("--current", type=float, default=0.5)
 p.add_argument("--seconds", type=float, default=0, help="soak: repeat out-and-back moves this long")
 p.add_argument("--events", type=int, default=0, help="AccumulatedStepsSamplingRate during the run (3 = 100 Hz)")
-p.add_argument("--write-reg", choices=["accel", "interval", "limit"], default="accel",
+p.add_argument("--write-reg", choices=["accel", "interval", "legacy", "limit"], default="accel",
                help="what --write-profile writes: Acceleration (+-1, full profile update), StepInterval "
-                    "(+-1 us, cruise speed only) or MinPosition (same value: travel limits only, no profile)")
+                    "(+-1 us, cruise speed only), StepAccelerationInterval (the value "
+                    "that converts to --accel, and +1; deprecated: converted to Acceleration, then a full "
+                    "profile update) or MinPosition (same value: travel limits only, no profile)")
 p.add_argument("--keep-enabled", action="store_true",
                help="leave the drivers enabled at the end (disabling them forgets the axes' homing)")
 p.add_argument("--write-profile", action="store_true",
@@ -136,6 +138,9 @@ idle = Stats(); idle.sample()
 if args.events:
     write(dev, sd.AccumulatedStepsSamplingRate, args.events)
 
+# StepAccelerationInterval that converts to --accel: a = 2e12 dp / (nominal start (start + nominal))
+legacy_dp = max(2, min(1999, round(args.accel * args.interval_us * args.start_us
+                                   * (args.start_us + args.interval_us) / 2e12)))
 p0 = positions(dev)
 run = Stats()
 accepted = None
@@ -161,6 +166,8 @@ while True:
                 write(dev, getattr(sd, f"Motor{m}Acceleration"), args.accel + alt)
             elif args.write_reg == "interval":
                 write(dev, getattr(sd, f"Motor{m}StepInterval"), args.interval_us + alt)
+            elif args.write_reg == "legacy":
+                write(dev, getattr(sd, f"Motor{m}StepAccelerationInterval"), legacy_dp + alt)
             else:
                 reg = getattr(sd, f"Motor{m}MinPosition")
                 write(dev, reg, int(dev.read(reg).payload))

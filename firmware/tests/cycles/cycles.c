@@ -115,6 +115,14 @@ int main(void)
 		motion_set_profile_us(0, 100, 2000, 400000);
 		c = (uint16_t)(now() - t0 - overhead);
 		puts0("motion_set_profile_us:         "); putu(c, 5); puts0(" cyc ="); put_us(c); puts0(" us\n");
+		{   /* StepAccelerationInterval conversion, one staged step of its own */
+			volatile uint16_t nom = 250, st = 2000, dp = 10;
+			t0 = now();
+			volatile uint32_t la = motion_legacy_accel(nom, st, dp);
+			c = (uint16_t)(now() - t0 - overhead);
+			(void)la;
+			puts0("motion_legacy_accel:           "); putu(c, 5); puts0(" cyc ="); put_us(c); puts0(" us\n");
+		}
 		float v0 = motion[0].v0, a = motion[0].a;
 		t0 = now();
 		motion_set_speed_us(0, v0, 500, a);                    /* homing leg: fast -> slow */

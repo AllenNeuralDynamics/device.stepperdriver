@@ -69,7 +69,8 @@
  * board, at each non-homing limit with AccumulatedSteps events at 100 Hz, the
  * tightest slot ends 140 us or more before its deadline; with profile writes
  * during the moves too, 84 us (two at 10 us), 107 us (three at 17 us) and
- * 127 us (four at 29 us). */
+ * 127 us (four at 29 us). With an axis homing over and over and the others
+ * at the fastest speed admitted next to it, 67 us or more. */
 #define MOTION_ISR_COST_NS          2600
 #define MOTION_SLOT_BASE_US         80
 #define MOTION_SLOT_PER_MOTOR_US    40

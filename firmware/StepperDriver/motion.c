@@ -407,12 +407,15 @@ uint32_t motion_legacy_accel(uint16_t nominal_us, uint16_t start_us, uint16_t dp
 {
 	/* Old ramp: interval decreases by dp_us per pulse from start_us to nominal_us.
 	 * n pulses take T = sum of intervals = n * (start + nominal) / 2 (arithmetic series).
-	 * Equivalent constant acceleration: (vmax - v0) / T. */
+	 * Equivalent constant acceleration: (vmax - v0) / T. With n = (start - nominal) / dp
+	 * (at least 1) this reduces to
+	 *   a = 2e12 * min(dp, start - nominal) / (nominal * start * (start + nominal)),
+	 * one float divide (it runs as a staged step, stepper_control.c). */
 	if (dp_us == 0 || start_us <= nominal_us || nominal_us == 0) return 1;
-	float n = (float)(start_us - nominal_us) / (float)dp_us;
-	if (n < 1.0f) n = 1.0f;
-	float T = n * ((float)start_us + (float)nominal_us) * 0.5f * 1e-6f;
-	float a = (1e6f / (float)nominal_us - 1e6f / (float)start_us) / T;
+	uint16_t d = start_us - nominal_us;
+	if (dp_us < d) d = dp_us;
+	uint32_t ns = (uint32_t)nominal_us * start_us;
+	float a = (2e12f * (float)d) / ((float)ns * (float)((uint32_t)start_us + nominal_us));
 	if (a < 1.0f) a = 1.0f;
 	if (a > 4e9f) a = 4e9f;
 	return (uint32_t)a;
