@@ -149,7 +149,17 @@ def flash(port_name: str, image: bytes, page_size_hint: int = 512, attempts: int
                 if len(image) % page:
                     image = image + b"\xff" * (page - len(image) % page)
                 for addr in range(0, len(image), page):
-                    command(port, frame(OP_WRITE, addr, image[addr:addr + page]))
+                    # Rewriting a page is harmless, so retry a lost echo in place rather than
+                    # restarting: the bootloader may stop listening during a long pause.
+                    for tries in range(1, 6):
+                        try:
+                            command(port, frame(OP_WRITE, addr, image[addr:addr + page]), 1.0)
+                            break
+                        except (TimeoutError, ValueError) as e:
+                            print(f"\n  page 0x{addr:05x} try {tries}: {e}")
+                            if tries == 5:
+                                raise
+                            time.sleep(0.05)
                     if (addr // page) % 8 == 0 or addr + page == len(image):
                         print(f"\r  written {addr + page}/{len(image)} bytes", end="", flush=True)
                 print()
