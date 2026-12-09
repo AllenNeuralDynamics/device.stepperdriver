@@ -52,7 +52,7 @@ Atmel-ICE / AVRISP mkII in PDI mode:
 Every move is a trapezoid: `Motor{n}MaximumStepInterval` sets the start/stop speed,
 `Motor{n}StepInterval` the cruise speed and `Motor{n}Acceleration` (steps/s², new in 1.0)
 the ramp. The old `Motor{n}StepAccelerationInterval` register still works and is converted
-to an equivalent acceleration. `StepRelative` (constant-speed jog) and the Quick* registers
+to an equivalent acceleration, written to `Motor{n}Acceleration` about 0.5 ms after the write. `StepRelative` (constant-speed jog) and the Quick* registers
 use the same engine. Things worth knowing:
 
 - Stops (end of move, `StopMotors`, inputs, emergency) take effect at the next pulse, so
@@ -68,7 +68,8 @@ use the same engine. Things worth knowing:
   one at 10 µs, two at 15 µs, three at 30 µs, four at 66 µs. On the board, at each non-homing
   limit with events, the tightest slot ends at least 140 µs before its deadline; with
   profile writes during the moves too, at least 84 µs (two motors at 10 µs; the step
-  interrupts then take half the CPU). The model and its constants are in `StepperDriver/motion.h`; slot timing is
+  interrupts then take half the CPU); with axes homing over and over next to motors at the
+  fastest speed admitted, at least 67 µs. The model and its constants are in `StepperDriver/motion.h`; slot timing is
   measured on the board with `tests/hw/10_planner_timing.py` (needs a
   `-DMOTION_PROFILE_1MS` build) and planner cycles in simavr with `tests/cycles/run.sh`.
 - Encoder and AccumulatedSteps events are sent in the core's slots that do not run the

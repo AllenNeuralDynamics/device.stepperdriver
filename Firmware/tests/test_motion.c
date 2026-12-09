@@ -267,6 +267,19 @@ static void test_legacy_accel(void)
 	int k = 0; while (k < rec_n && rec_per[k] > period_of(4000.0f)) k++;
 	double t_ramp = rec_t[k] - rec_t[0];
 	CHECK(fabs(t_ramp - 0.197) < 0.02, "ramp to vmax took %.1f ms", t_ramp * 1e3);
+	/* the one-divide form matches the original four-divide conversion */
+	int worst = 0;
+	for (uint16_t nom = 10; nom <= 16000; nom = (uint16_t)(nom * 1.37f + 1))
+		for (uint16_t st = nom + 1; st <= 16000; st = (uint16_t)(st * 1.61f + 1))
+			for (uint16_t dp = 2; dp <= 2000; dp = (uint16_t)(dp * 2.3f)) {
+				double n = (double)(st - nom) / dp; if (n < 1) n = 1;
+				double T = n * (st + nom) * 0.5e-6;
+				double r = (1e6 / nom - 1e6 / st) / T;
+				r = r < 1 ? 1 : (r > 4e9 ? 4e9 : r);
+				double got = motion_legacy_accel(nom, st, dp);
+				if (fabs(got - r) > 1 + 2e-6 * r) worst++;
+			}
+	CHECK(worst == 0, "legacy accel off the reference in %d cases", worst);
 	CHECK(motion_legacy_accel(250, 250, 10) == 1, "degenerate ramp");
 	CHECK(motion_legacy_accel(250, 2000, 0) == 1, "zero step");
 }

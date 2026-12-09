@@ -38,6 +38,11 @@ bool profile_write_allowed(uint8_t motor_index, uint16_t nominal_us, uint16_t st
  * (quick_profile_busy) until the profile is applied. */
 void quick_profile_request(uint8_t motor_index, uint16_t cost);
 bool quick_profile_busy(uint8_t motor_index);
+/* StepAccelerationInterval (deprecated) was written: convert it to Acceleration
+ * in a staged step of its own, then stage the profile. An Acceleration write
+ * cancels a conversion not done yet (the latest write wins). */
+void legacy_accel_request(uint8_t motor_index);
+void legacy_accel_cancel(uint8_t motor_index);
 /* One step of a staged profile update. Call once per core slot without the
  * planner and without a periodic event (app.c). */
 void profile_stage_tick(void);
