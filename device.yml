@@ -831,7 +831,7 @@ registers:
       Maximum number of pulses travelled while searching for the endstop; set it a little above
       the travel of the stage (e.g. 25600 = 32 mm at 1.25 um for a 30 mm stage). Homing fails if
       the sensor is not found within it. This is the only protection against a disconnected or
-      dead endstop: an unplugged input reads as "not triggered" for an active-high sensor, so
+      dead endstop: an unplugged input reads as 'not triggered' for an active-high sensor, so
       the motor searches the full distance and pushes against the hard stop for whatever part
       of it lies beyond the travel. The default 0 refuses HomeMotors for that motor until it is set.
     payloadSpec:
