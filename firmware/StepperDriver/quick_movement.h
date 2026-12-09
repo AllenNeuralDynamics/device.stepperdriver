@@ -20,8 +20,12 @@
 	#define false 0
 #endif
 
-/* Convert the Quick* registers of motor 1 or 2 into an engine profile and a
- * signed pulse count. Returns false if the registers are unusable. */
-bool quick_movement_prepare(uint8_t motor_index, int32_t *pulses);
+/* Check the Quick* registers of motor 1 or 2 and convert the distance into a
+ * signed pulse count and the cruise speed into a step interrupt cost (for
+ * admission). Returns false if the registers are unusable. Cheap: the profile
+ * itself is applied later, staged (quick_movement_stage). */
+bool quick_movement_prepare(uint8_t motor_index, int32_t *pulses, uint16_t *cost);
+/* Begin the staged profile update of motor 1 or 2 from its Quick* registers. */
+void quick_movement_stage(uint8_t motor_index);
 
 #endif /* _QUICK_MOVEMENT_H_ */

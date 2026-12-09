@@ -40,13 +40,10 @@ static bool sensor_active(uint8_t i)
 	return (h[i].p.config & HOMING_CFG_ACTIVE_LOW) ? !high : high;
 }
 
-static float speed_of(uint16_t us) { return 1.0e6f / (float)(us ? us : 1); }
 
 static void set_speed(uint8_t i, uint16_t us)
 {
-	float v = speed_of(us);
-	float v0 = h[i].v0 < v ? h[i].v0 : v;   /* never start faster than the leg's speed */
-	motion_set_profile(i, v0, v, h[i].a);
+	motion_set_speed_us(i, h[i].v0, us, h[i].a);   /* never starts faster than the leg's speed */
 }
 
 /* Launch one leg: `toward` the sensor or away from it. */
@@ -95,17 +92,19 @@ void homing_init(void)
 
 bool homing_admit(uint8_t mask, const homing_params_t *p)
 {
-	uint16_t sum = motion_running_cost_permille(mask);
+	motion_load_t l;
+	motion_load_running(&l, mask);
+	l.homing = 1;
 	for (uint8_t i = 0; i < MOTION_MOTORS; i++) {
 		uint8_t bit = (uint8_t)(1u << i);
 		if (mask & bit) {
-			sum += motion_cost_permille(speed_of(p[i].fast_us));
+			motion_load_add(&l, motion_cost_us(p[i].fast_us));
 		} else if (h[i].phase != PH_IDLE && !motion_is_running(i)) {
 			/* homing between two legs: reserve its fast speed */
-			sum += motion_cost_permille(speed_of(h[i].p.fast_us));
+			motion_load_add(&l, motion_cost_us(h[i].p.fast_us));
 		}
 	}
-	return sum <= MOTION_BUDGET_PERMILLE;
+	return motion_load_fits(&l);
 }
 
 void homing_start(uint8_t i, const homing_params_t *p)
@@ -159,12 +158,27 @@ void homing_input_edge(uint8_t input, bool line_high)
 
 void homing_tick_1ms(void)
 {
-	for (uint8_t i = 0; i < MOTION_MOTORS; i++) {
+	/* Starting a leg or finishing changes the motor's profile, which costs tens
+	 * of microseconds in the planner's slot: do at most one per tick, rotating
+	 * the axis that goes first, so axes that end a leg together are spread over
+	 * a few milliseconds instead of overrunning the slot. */
+#if (MOTION_MOTORS & (MOTION_MOTORS - 1)) != 0
+#error "the rotation below needs a power-of-two motor count"
+#endif
+	static uint8_t first = 0;
+	bool done_one = false;
+	for (uint8_t k = 0; k < MOTION_MOTORS; k++) {
+		uint8_t i = (uint8_t)((first + k) & (MOTION_MOTORS - 1));
 		homing_t *s = &h[i];
 		uint8_t ph = s->phase;
 		if (ph == PH_IDLE) continue;
 
-		if (s->cancel_req) { finish(i, false); continue; }
+		if (s->cancel_req) {
+			if (done_one) continue;
+			done_one = true; first = (uint8_t)(i + 1);
+			finish(i, false);
+			continue;
+		}
 
 		if (!motion_is_idle(i)) {
 			if (ph == PH_START) {          /* stop the move or jog that was running */
@@ -175,6 +189,8 @@ void homing_tick_1ms(void)
 		}
 
 		/* The motor is idle: evaluate the leg that just ended and start the next one. */
+		if (done_one) continue;
+		done_one = true; first = (uint8_t)(i + 1);
 		bool hit = s->hit != 0;
 		s->leg = 0;
 		const homing_params_t *p = &s->p;

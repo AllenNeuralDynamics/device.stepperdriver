@@ -878,6 +878,9 @@ bool app_write_REG_MOTOR0_STEP_INTERVAL(void *a)
 	if (reg > 16000) return false;
 	
 
+	if (!profile_write_allowed(0, reg, app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL)) return false;
+	
+
 	app_regs.REG_MOTOR0_STEP_INTERVAL = reg;
 	refresh_motor_profile(0);
 	return true;
@@ -894,6 +897,9 @@ bool app_write_REG_MOTOR1_STEP_INTERVAL(void *a)
 	
 	if (reg < PERIOD_LIMIT) return false;
 	if (reg > 16000) return false;
+	
+
+	if (!profile_write_allowed(1, reg, app_regs.REG_MOTOR1_MAXIMUM_STEP_INTERVAL)) return false;
 	
 
 	app_regs.REG_MOTOR1_STEP_INTERVAL = reg;
@@ -914,6 +920,9 @@ bool app_write_REG_MOTOR2_STEP_INTERVAL(void *a)
 	if (reg > 16000) return false;
 	
 
+	if (!profile_write_allowed(2, reg, app_regs.REG_MOTOR2_MAXIMUM_STEP_INTERVAL)) return false;
+	
+
 	app_regs.REG_MOTOR2_STEP_INTERVAL = reg;
 	refresh_motor_profile(2);
 	return true;
@@ -930,6 +939,9 @@ bool app_write_REG_MOTOR3_STEP_INTERVAL(void *a)
 	
 	if (reg < PERIOD_LIMIT) return false;
 	if (reg > 16000) return false;
+	
+
+	if (!profile_write_allowed(3, reg, app_regs.REG_MOTOR3_MAXIMUM_STEP_INTERVAL)) return false;
 	
 
 	app_regs.REG_MOTOR3_STEP_INTERVAL = reg;
@@ -950,6 +962,9 @@ bool app_write_REG_MOTOR0_MAXIMUM_STEP_INTERVAL(void *a)
 	if (reg > 16000) return false;
 	
 	
+	if (!profile_write_allowed(0, app_regs.REG_MOTOR0_STEP_INTERVAL, reg)) return false;
+	
+	
 	app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL = reg;
 	refresh_motor_profile(0);
 	return true;
@@ -966,6 +981,9 @@ bool app_write_REG_MOTOR1_MAXIMUM_STEP_INTERVAL(void *a)
 	
 	if (reg < PERIOD_LIMIT) return false;
 	if (reg > 16000) return false;
+	
+	
+	if (!profile_write_allowed(1, app_regs.REG_MOTOR1_STEP_INTERVAL, reg)) return false;
 	
 	
 	app_regs.REG_MOTOR1_MAXIMUM_STEP_INTERVAL = reg;
@@ -986,6 +1004,9 @@ bool app_write_REG_MOTOR2_MAXIMUM_STEP_INTERVAL(void *a)
 	if (reg > 16000) return false;
 	
 	
+	if (!profile_write_allowed(2, app_regs.REG_MOTOR2_STEP_INTERVAL, reg)) return false;
+	
+	
 	app_regs.REG_MOTOR2_MAXIMUM_STEP_INTERVAL = reg;
 	refresh_motor_profile(2);
 	return true;
@@ -1002,6 +1023,9 @@ bool app_write_REG_MOTOR3_MAXIMUM_STEP_INTERVAL(void *a)
 	
 	if (reg < PERIOD_LIMIT) return false;
 	if (reg > 16000) return false;
+	
+	
+	if (!profile_write_allowed(3, app_regs.REG_MOTOR3_STEP_INTERVAL, reg)) return false;
 	
 	
 	app_regs.REG_MOTOR3_MAXIMUM_STEP_INTERVAL = reg;
@@ -1023,6 +1047,7 @@ bool app_write_REG_MOTOR0_STEP_ACCELERATION_INTERVAL(void *a)
 	
 	
 	/* Deprecated register: convert to the equivalent constant acceleration */
+	if (quick_profile_busy(0)) return false;
 	app_regs.REG_MOTOR0_STEP_ACCELERATION_INTERVAL = reg;
 	app_regs.REG_MOTOR0_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR0_STEP_INTERVAL, app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL, reg);
 	refresh_motor_profile(0);
@@ -1043,6 +1068,7 @@ bool app_write_REG_MOTOR1_STEP_ACCELERATION_INTERVAL(void *a)
 	
 	
 	/* Deprecated register: convert to the equivalent constant acceleration */
+	if (quick_profile_busy(1)) return false;
 	app_regs.REG_MOTOR1_STEP_ACCELERATION_INTERVAL = reg;
 	app_regs.REG_MOTOR1_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR1_STEP_INTERVAL, app_regs.REG_MOTOR1_MAXIMUM_STEP_INTERVAL, reg);
 	refresh_motor_profile(1);
@@ -1063,6 +1089,7 @@ bool app_write_REG_MOTOR2_STEP_ACCELERATION_INTERVAL(void *a)
 	
 	
 	/* Deprecated register: convert to the equivalent constant acceleration */
+	if (quick_profile_busy(2)) return false;
 	app_regs.REG_MOTOR2_STEP_ACCELERATION_INTERVAL = reg;
 	app_regs.REG_MOTOR2_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR2_STEP_INTERVAL, app_regs.REG_MOTOR2_MAXIMUM_STEP_INTERVAL, reg);
 	refresh_motor_profile(2);
@@ -1083,6 +1110,7 @@ bool app_write_REG_MOTOR3_STEP_ACCELERATION_INTERVAL(void *a)
 	
 	
 	/* Deprecated register: convert to the equivalent constant acceleration */
+	if (quick_profile_busy(3)) return false;
 	app_regs.REG_MOTOR3_STEP_ACCELERATION_INTERVAL = reg;
 	app_regs.REG_MOTOR3_ACCELERATION = motion_legacy_accel(app_regs.REG_MOTOR3_STEP_INTERVAL, app_regs.REG_MOTOR3_MAXIMUM_STEP_INTERVAL, reg);
 	refresh_motor_profile(3);
@@ -1332,10 +1360,11 @@ bool app_write_REG_MOVE_RELATIVE(void *a)
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
 		if (reg[i] != 0 && homing_is_active(i)) return false;
 	
-	if ((reg[0] != 0) && !motion_admit(0)) return false;
-	if ((reg[1] != 0) && !motion_admit(1)) return false;
-	if ((reg[2] != 0) && !motion_admit(2)) return false;
-	if ((reg[3] != 0) && !motion_admit(3)) return false;
+	/* the motors start together: admit them together */
+	uint8_t mask = 0;
+	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
+		if (reg[i] != 0) mask |= (uint8_t)(1u << i);
+	if (mask && !motion_admit_mask(mask)) return false;
 	
 	if (reg[0] != 0) app_write_REG_MOTOR0_MOVE_RELATIVE(reg+0);
 	if (reg[1] != 0) app_write_REG_MOTOR1_MOVE_RELATIVE(reg+1);
@@ -1484,6 +1513,11 @@ bool app_write_REG_MOVE_ABSOLUTE(void *a)
 	if ((reg[3] != app_regs.REG_ACCUMULATED_STEPS[3]) && read_DRIVE_ENABLE_M3) return false;
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
 		if (reg[i] != app_regs.REG_ACCUMULATED_STEPS[i] && homing_is_active(i)) return false;
+	/* the motors start together: admit them together */
+	uint8_t mask = 0;
+	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
+		if (reg[i] != app_regs.REG_ACCUMULATED_STEPS[i]) mask |= (uint8_t)(1u << i);
+	if (mask && !motion_admit_mask(mask)) return false;
 	
 	if (reg[0] != app_regs.REG_ACCUMULATED_STEPS[0]) app_write_REG_MOTOR0_MOVE_ABSOLUTE(reg+0);
 	if (reg[1] != app_regs.REG_ACCUMULATED_STEPS[1]) app_write_REG_MOTOR1_MOVE_ABSOLUTE(reg+1);
@@ -2291,7 +2325,21 @@ bool app_write_REG_RESERVED7(void *a)
 /************************************************************************/
 /* REG_RESERVED8                                                        */
 /************************************************************************/
+#ifdef MOTION_PROFILE_1MS
+/* Slot timing instrumentation (-DMOTION_PROFILE_1MS builds only, see app.c): Reserved8..15 report it. */
+extern volatile uint16_t prof_t1ms_max, prof_slot_max, prof_slot_ticks, prof_lat_max, prof_margin_min, prof_margin_ovf_min;
+extern volatile int16_t prof_late, prof_ovf_slots;
+void app_read_REG_RESERVED8(void)  { app_regs.REG_RESERVED8 = prof_t1ms_max; prof_t1ms_max = 0; }
+void app_read_REG_RESERVED9(void)  { app_regs.REG_RESERVED9 = prof_slot_max; prof_slot_max = 0; }
+void app_read_REG_RESERVED10(void) { app_regs.REG_RESERVED10 = prof_slot_ticks; }
+void app_read_REG_RESERVED11(void) { app_regs.REG_RESERVED11 = prof_lat_max; prof_lat_max = 0; }
+void app_read_REG_RESERVED12(void) { app_regs.REG_RESERVED12 = prof_margin_min; prof_margin_min = 0xFFFF; }
+void app_read_REG_RESERVED13(void) { app_regs.REG_RESERVED13 = prof_margin_ovf_min; prof_margin_ovf_min = 0xFFFF; }
+void app_read_REG_RESERVED14(void) { app_regs.REG_RESERVED14 = prof_late; prof_late = 0; }
+void app_read_REG_RESERVED15(void) { app_regs.REG_RESERVED15 = prof_ovf_slots; prof_ovf_slots = 0; }
+#else
 void app_read_REG_RESERVED8(void) {}
+#endif
 bool app_write_REG_RESERVED8(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
@@ -2304,7 +2352,9 @@ bool app_write_REG_RESERVED8(void *a)
 /************************************************************************/
 /* REG_RESERVED9                                                        */
 /************************************************************************/
+#ifndef MOTION_PROFILE_1MS
 void app_read_REG_RESERVED9(void) {}
+#endif
 bool app_write_REG_RESERVED9(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
@@ -2317,7 +2367,9 @@ bool app_write_REG_RESERVED9(void *a)
 /************************************************************************/
 /* REG_RESERVED10                                                       */
 /************************************************************************/
+#ifndef MOTION_PROFILE_1MS
 void app_read_REG_RESERVED10(void) {}
+#endif
 bool app_write_REG_RESERVED10(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
@@ -2330,7 +2382,9 @@ bool app_write_REG_RESERVED10(void *a)
 /************************************************************************/
 /* REG_RESERVED11                                                       */
 /************************************************************************/
+#ifndef MOTION_PROFILE_1MS
 void app_read_REG_RESERVED11(void) {}
+#endif
 bool app_write_REG_RESERVED11(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
@@ -2343,7 +2397,9 @@ bool app_write_REG_RESERVED11(void *a)
 /************************************************************************/
 /* REG_RESERVED12                                                       */
 /************************************************************************/
+#ifndef MOTION_PROFILE_1MS
 void app_read_REG_RESERVED12(void) {}
+#endif
 bool app_write_REG_RESERVED12(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
@@ -2356,7 +2412,9 @@ bool app_write_REG_RESERVED12(void *a)
 /************************************************************************/
 /* REG_RESERVED13                                                       */
 /************************************************************************/
+#ifndef MOTION_PROFILE_1MS
 void app_read_REG_RESERVED13(void) {}
+#endif
 bool app_write_REG_RESERVED13(void *a)
 {
 	uint16_t reg = *((uint16_t*)a);
@@ -2369,7 +2427,9 @@ bool app_write_REG_RESERVED13(void *a)
 /************************************************************************/
 /* REG_RESERVED14                                                       */
 /************************************************************************/
+#ifndef MOTION_PROFILE_1MS
 void app_read_REG_RESERVED14(void) {}
+#endif
 bool app_write_REG_RESERVED14(void *a)
 {
 	int16_t reg = *((int16_t*)a);
@@ -2382,7 +2442,9 @@ bool app_write_REG_RESERVED14(void *a)
 /************************************************************************/
 /* REG_RESERVED15                                                       */
 /************************************************************************/
+#ifndef MOTION_PROFILE_1MS
 void app_read_REG_RESERVED15(void) {}
+#endif
 bool app_write_REG_RESERVED15(void *a)
 {
 	int16_t reg = *((int16_t*)a);
@@ -2417,25 +2479,30 @@ bool app_write_REG_TRIGGER_QUICK_MOVEMENT(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 	int32_t pulses[2] = {0, 0};
+	uint16_t cost[2] = {0, 0};
 
-	/* Validate both motors before moving either */
+	/* Validate both motors before moving either, and admit them together */
 	if (reg & (B_MOTOR0 | B_MOTOR3)) return false;
 	if (reg & homing_active_mask()) return false;
+	motion_load_t load;
+	motion_load_running(&load, reg & (B_MOTOR1 | B_MOTOR2));
 	if (reg & B_MOTOR1)
 	{
-		if (read_DRIVE_ENABLE_M1) return false;
-		if (!quick_movement_prepare(1, &pulses[0])) return false;
-		if (!motion_admit(1)) return false;
+		if (read_DRIVE_ENABLE_M1 || quick_profile_busy(1) || motion_is_jogging(1)) return false;
+		if (!quick_movement_prepare(1, &pulses[0], &cost[0])) return false;
+		motion_load_add(&load, cost[0]);
 	}
 	if (reg & B_MOTOR2)
 	{
-		if (read_DRIVE_ENABLE_M2) return false;
-		if (!quick_movement_prepare(2, &pulses[1])) return false;
-		if (!motion_admit(2)) return false;
+		if (read_DRIVE_ENABLE_M2 || quick_profile_busy(2) || motion_is_jogging(2)) return false;
+		if (!quick_movement_prepare(2, &pulses[1], &cost[1])) return false;
+		motion_load_add(&load, cost[1]);
 	}
+	if (!motion_load_fits(&load)) return false;
 
-	if (reg & B_MOTOR1) user_requested_steps[1] += pulses[0];
-	if (reg & B_MOTOR2) user_requested_steps[2] += pulses[1];
+	/* the profiles are applied staged; the moves start once they are in place */
+	if (reg & B_MOTOR1) { quick_profile_request(1, cost[0]); user_requested_steps[1] += pulses[0]; }
+	if (reg & B_MOTOR2) { quick_profile_request(2, cost[1]); user_requested_steps[2] += pulses[1]; }
 
 	app_regs.REG_TRIGGER_QUICK_MOVEMENT = reg;
 	return true;
@@ -2449,6 +2516,8 @@ void app_read_REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE(void) {}
 bool app_write_REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE(void *a)
 {
 	float reg = *((float*)a);
+
+	if (quick_profile_busy(1)) return false;   /* a triggered Quick move is still being applied */
 
 	app_regs.REG_MOTOR1_QUICK_MOVEMENT_PULSE_DISTANCE = reg;
 	
@@ -2466,6 +2535,8 @@ bool app_write_REG_MOTOR2_QUICK_MOVEMENT_PULSE_DISTANCE(void *a)
 {
 	float reg = *((float*)a);
 
+	if (quick_profile_busy(2)) return false;   /* a triggered Quick move is still being applied */
+
 	app_regs.REG_MOTOR2_QUICK_MOVEMENT_PULSE_DISTANCE = reg;
 	
 	//m2_recalc_internal_paramenters();
@@ -2481,6 +2552,8 @@ void app_read_REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED(void) {}
 bool app_write_REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED(void *a)
 {
 	float reg = *((float*)a);
+
+	if (quick_profile_busy(1)) return false;   /* a triggered Quick move is still being applied */
 
 	app_regs.REG_MOTOR1_QUICK_MOVEMENT_NOMINAL_SPEED = reg;
 	
@@ -2498,6 +2571,8 @@ bool app_write_REG_MOTOR2_QUICK_MOVEMENT_NOMINAL_SPEED(void *a)
 {
 	float reg = *((float*)a);
 
+	if (quick_profile_busy(2)) return false;   /* a triggered Quick move is still being applied */
+
 	app_regs.REG_MOTOR2_QUICK_MOVEMENT_NOMINAL_SPEED = reg;
 	
 	//m2_recalc_internal_paramenters();
@@ -2513,6 +2588,8 @@ void app_read_REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED(void) {}
 bool app_write_REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED(void *a)
 {
 	float reg = *((float*)a);
+
+	if (quick_profile_busy(1)) return false;   /* a triggered Quick move is still being applied */
 
 	app_regs.REG_MOTOR1_QUICK_MOVEMENT_INITIAL_SPEED = reg;
 	
@@ -2530,6 +2607,8 @@ bool app_write_REG_MOTOR2_QUICK_MOVEMENT_INITIAL_SPEED(void *a)
 {
 	float reg = *((float*)a);
 
+	if (quick_profile_busy(2)) return false;   /* a triggered Quick move is still being applied */
+
 	app_regs.REG_MOTOR2_QUICK_MOVEMENT_INITIAL_SPEED = reg;
 	
 	//m2_recalc_internal_paramenters();
@@ -2546,6 +2625,8 @@ bool app_write_REG_MOTOR1_QUICK_MOVEMENT_ACCELERATION(void *a)
 {
 	float reg = *((float*)a);
 
+	if (quick_profile_busy(1)) return false;   /* a triggered Quick move is still being applied */
+
 	app_regs.REG_MOTOR1_QUICK_MOVEMENT_ACCELERATION = reg;
 	
 	//m1_recalc_internal_paramenters();
@@ -2561,6 +2642,8 @@ void app_read_REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION(void) {}
 bool app_write_REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION(void *a)
 {
 	float reg = *((float*)a);
+
+	if (quick_profile_busy(2)) return false;   /* a triggered Quick move is still being applied */
 
 	app_regs.REG_MOTOR2_QUICK_MOVEMENT_ACCELERATION = reg;
 	
@@ -2612,6 +2695,8 @@ bool app_write_REG_MOTOR0_ACCELERATION(void *a)
 
 	if (reg == 0) return false;
 
+	if (quick_profile_busy(0)) return false;
+
 	app_regs.REG_MOTOR0_ACCELERATION = reg;
 	refresh_motor_profile(0);
 	return true;
@@ -2627,6 +2712,8 @@ bool app_write_REG_MOTOR1_ACCELERATION(void *a)
 	uint32_t reg = *((uint32_t*)a);
 
 	if (reg == 0) return false;
+
+	if (quick_profile_busy(1)) return false;
 
 	app_regs.REG_MOTOR1_ACCELERATION = reg;
 	refresh_motor_profile(1);
@@ -2644,6 +2731,8 @@ bool app_write_REG_MOTOR2_ACCELERATION(void *a)
 
 	if (reg == 0) return false;
 
+	if (quick_profile_busy(2)) return false;
+
 	app_regs.REG_MOTOR2_ACCELERATION = reg;
 	refresh_motor_profile(2);
 	return true;
@@ -2659,6 +2748,8 @@ bool app_write_REG_MOTOR3_ACCELERATION(void *a)
 	uint32_t reg = *((uint32_t*)a);
 
 	if (reg == 0) return false;
+
+	if (quick_profile_busy(3)) return false;
 
 	app_regs.REG_MOTOR3_ACCELERATION = reg;
 	refresh_motor_profile(3);

@@ -15,6 +15,7 @@
 #include "motion_port.h"
 #include "app_ios_and_regs.h"
 #include "hwbp_core.h"
+#include "quick_movement.h"
 
 extern AppRegs app_regs;
 
@@ -93,11 +94,85 @@ static void load_motor_profile(uint8_t i)
 	motion_set_profile_us(i, nominal, start, accel);
 }
 
+/* Profile changes requested by register writes and Quick moves run in the
+ * core's command slot, where a full update (~100 us) next to fast motors and a
+ * periodic event can overrun the slot: they are staged (motion.h), one step per
+ * command slot without an event (profile_stage_tick), and the motor is held
+ * (starts no move) until its update is committed, ~5 ms later. */
+static uint8_t reg_pending;     /* registers changed, update not started */
+static uint8_t quick_pending;   /* Quick move: profile from the Quick registers, not started */
+static uint8_t quick_busy;      /* Quick profile requested or staging (Quick registers locked) */
+static uint8_t stage_next;
+
+static uint16_t effective_nominal_us(uint16_t nominal, uint16_t start) { return nominal > start ? start : nominal; }
+
 void refresh_motor_profile(uint8_t i)
 {
 	if (i >= MOTION_MOTORS) return;
 	if (homing_is_active(i)) return;   /* homing sets its own speeds and reloads these when done */
-	load_motor_profile(i);
+	uint16_t nominal = reg_u16(&app_regs.REG_MOTOR0_STEP_INTERVAL, i);
+	uint16_t start   = reg_u16(&app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL, i);
+	motion_raise_cost(i, motion_cost_us(effective_nominal_us(nominal, start)));
+	reg_pending |= (uint8_t)(1u << i);
+	motion_hold(i, true);
+}
+
+bool profile_write_allowed(uint8_t i, uint16_t nominal_us, uint16_t start_us)
+{
+	if (i >= MOTION_MOTORS) return false;
+	if (quick_busy & (1u << i)) return false;   /* a Quick move's profile is being applied */
+	if (homing_is_active(i)) return true;       /* applied when homing ends */
+	/* a moving motor changes speed at once: it must still fit next to the others */
+	if (motion_is_running(i) && !motion_is_jogging(i) &&
+	    !motion_admit_cost(i, motion_cost_us(effective_nominal_us(nominal_us, start_us))))
+		return false;
+	return true;
+}
+
+void quick_profile_request(uint8_t i, uint16_t cost)
+{
+	motion_raise_cost(i, cost);
+	quick_pending |= (uint8_t)(1u << i);
+	quick_busy |= (uint8_t)(1u << i);
+	motion_hold(i, true);
+}
+
+bool quick_profile_busy(uint8_t i) { return (quick_busy & (1u << i)) != 0; }
+
+static void stage_done(uint8_t i)
+{
+	uint8_t bit = (uint8_t)(1u << i);
+	if ((reg_pending | quick_pending) & bit) return;   /* another update queued: keep holding */
+	quick_busy &= (uint8_t)~bit;
+	motion_hold(i, false);
+}
+
+void profile_stage_tick(void)
+{
+	if (motion_stage_busy()) {
+		uint8_t i = motion_stage_step();
+		if (i != 0xFF) stage_done(i);
+		return;
+	}
+	uint8_t pend = reg_pending | quick_pending;
+	if (!pend) return;
+	for (uint8_t k = 0; k < MOTION_MOTORS; k++) {
+		uint8_t i = (uint8_t)((stage_next + k) & (MOTION_MOTORS - 1));
+		uint8_t bit = (uint8_t)(1u << i);
+		if (!(pend & bit)) continue;
+		stage_next = (uint8_t)(i + 1);
+		if (quick_pending & bit) {
+			quick_pending &= (uint8_t)~bit;
+			quick_movement_stage(i);
+		} else {
+			reg_pending &= (uint8_t)~bit;
+			motion_stage_begin_us(i, reg_u16(&app_regs.REG_MOTOR0_STEP_INTERVAL, i),
+			                      reg_u16(&app_regs.REG_MOTOR0_MAXIMUM_STEP_INTERVAL, i),
+			                      (&app_regs.REG_MOTOR0_ACCELERATION)[i]);
+		}
+		if (!motion_stage_busy()) stage_done(i);   /* nothing changed */
+		return;
+	}
 }
 
 void refresh_motor_limits(uint8_t i)
@@ -112,7 +187,7 @@ bool initialize_motors(void)
 	motion_init(app_regs.REG_ACCUMULATED_STEPS);
 	homing_init();
 	for (uint8_t i = 0; i < MOTION_MOTORS; i++) {
-		refresh_motor_profile(i);
+		load_motor_profile(i);
 		refresh_motor_limits(i);
 	}
 	return true;
@@ -172,6 +247,8 @@ bool homing_hal_input_high(uint8_t input)
 	}
 }
 
+/* Runs in the planner's slot, as the one profile change homing makes in that
+ * tick (homing.c); admission control reserves MOTION_SLOT_HOMING_US for it. */
 void homing_hal_restore_profile(uint8_t i)
 {
 	if (i < MOTION_MOTORS) load_motor_profile(i);

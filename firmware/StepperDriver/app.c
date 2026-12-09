@@ -251,6 +251,11 @@ void core_callback_device_to_speed(void) {}
 #define MOTOR_ENABLED_LED_PULSE_DURATION_MS 50
 #define ENABLE_DEVICE_DEBOUCE_PERIOD_MS 250
 
+/* Counts the core's 500 us slots, reset to 0 every second. Slot n runs
+ * core_callback_t_1ms (the motion planner) when n is even, so periodic events
+ * (Encoders, AccumulatedSteps) are sent on odd counts: the slots without the
+ * planner. Sending them with the planner costs ~57 us of a slot that is
+ * already the busiest (measured, tests/hw/10_planner_timing.py --events 3). */
 uint16_t acquisition_counter = 0;
 
 extern uint8_t enable_counter;
@@ -264,16 +269,41 @@ int32_t absolute_target[MOTORS_QUANTITY];
 
 extern uint8_t encoders_enabled_mask;
 
+/* Periodic events due in this slot (acquisition_counter is advanced in before_exec). */
+static bool encoders_event_due(void)
+{
+	return encoders_enabled_mask &&
+		((app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE500_HZ && ((acquisition_counter & 3) == 1)) ||
+		 (app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE250_HZ && ((acquisition_counter & 7) == 1)) ||
+		 (app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE200_HZ && ((acquisition_counter % 10) == 1)) ||
+		 (app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE100_HZ && ((acquisition_counter % 20) == 1)));
+}
+
+static bool steps_event_due(void)
+{
+	return (app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE == GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_RATE10_HZ  && ((acquisition_counter % 200) == 1)) ||
+	       (app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE == GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_RATE50_HZ  && ((acquisition_counter % 40)  == 1)) ||
+	       (app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE == GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_RATE100_HZ && ((acquisition_counter % 20)  == 1));
+}
+
+#ifdef MOTION_PROFILE_1MS
+static void prof_start_slot(void);
+#endif
 void core_callback_t_before_exec(void)
 {
+#ifdef MOTION_PROFILE_1MS
+	prof_start_slot();
+#endif
 	acquisition_counter++;
+
+	/* Staged profile updates (stepper_control.c): one step per slot without the
+	 * planner (odd count) and without a periodic event, ~20-40 us each. */
+	if ((acquisition_counter & 1) && !encoders_event_due() && !steps_event_due())
+		profile_stage_tick();
 	
 	if (encoders_enabled_mask)
 	{
-		if ((app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE500_HZ && ((acquisition_counter & 3) == 0)) ||
-			(app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE250_HZ && ((acquisition_counter & 7) == 0)) ||
-			(app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE200_HZ && ((acquisition_counter % 10) == 0)) ||
-			(app_regs.REG_ENCODER_SAMPLING_RATE == GM_ENCODER_SAMPLING_RATE_CONFIG_RATE100_HZ && ((acquisition_counter % 20) == 0)))
+		if (encoders_event_due())
 		{
 			if (encoders_enabled_mask & B_ENCODER2)
 			{
@@ -368,25 +398,159 @@ void core_callback_t_before_exec(void)
 		if (read_DRIVE_ENABLE_M3 == false && TCF0_CTRLA == 0) clr_LED_M3;
 	}
 }
+#ifdef MOTION_PROFILE_1MS
+static void prof_slot_end(void);
+#endif
 void core_callback_t_after_exec(void)
 {
 	if (app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE != GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_DISABLED)
 	{	
-		if ((app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE == GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_RATE10_HZ  && ((acquisition_counter % 200) == 0)) ||
-			(app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE == GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_RATE50_HZ  && ((acquisition_counter % 40)  == 0)) ||
-			(app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE == GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_RATE100_HZ && ((acquisition_counter % 20)  == 0)))
+		if (steps_event_due())
 		{
 			core_func_send_event(ADD_REG_ACCUMULATED_STEPS, true);
 		}
 	}
+#ifdef MOTION_PROFILE_1MS
+	prof_slot_end();
+#endif
 }
 void core_callback_t_new_second(void)
 {
 	acquisition_counter = 0;
 }
+#ifdef MOTION_PROFILE_1MS
+/* Slot timing instrumentation, only in builds made with -DMOTION_PROFILE_1MS
+ * (release builds leave it out). The Harp core runs
+ * its callbacks in one timer interrupt every 500 us and halts the device
+ * (core_func_catastrophic_error_detected) if a slot overruns into the next one.
+ *
+ * The core's slots are not all 500 us: TCC1 runs at 32 MHz / 1024 (32 us per tick,
+ * period 31250 = 1 s) and each compare advances CCA by 15 or 16 ticks (480 or
+ * 512 us, table _500us_cca_values). The overflow (once a second) starts a slot of
+ * its own that runs the 1 ms callback too, with CCA = 14 (448 us after the
+ * overflow), right after a compare slot that started 1 tick before the overflow.
+ * The deadline of every slot is the next compare event, not 500 us after the
+ * callbacks start.
+ *
+ * This build takes over TCF1 (encoder 1's quadrature counter: encoder 1 does not
+ * work in this build) as a free-running 0.25 us clock, and captures the TCC1
+ * compare (event channel 6 -> TCF1 CCA) and overflow (channel 7 -> TCF1 CCB)
+ * events in it, so the slot start event is timed exactly. Read back through
+ * Reserved8..15 (registers 121..128; reads clear the max/min):
+ *   121 longest core_callback_t_1ms, 0.25 us ticks
+ *   122 longest slot, before_exec entry to after_exec exit, 0.25 us ticks
+ *   123 ticks per 500 us (2000), to convert the others
+ *   124 longest entry latency, slot start event to before_exec entry
+ *   125 smallest margin, after_exec exit to the slot's deadline, compare slots
+ *   126 the same, overflow (1 s) slots; 0xFFFF if none had a deadline. This one
+ *       reads up to one TCC1 tick (32 us) low: a slot counted late here did
+ *       not halt the device, so the overflow event comes about a tick before
+ *       the count the deadline is measured from
+ *   127 slots that ended past their deadline (only an overflow slot can report it)
+ *   128 overflow slots measured */
+volatile uint16_t prof_t1ms_max;
+volatile uint16_t prof_slot_max;
+volatile uint16_t prof_slot_ticks = 2000;
+volatile uint16_t prof_lat_max;
+volatile uint16_t prof_margin_min = 0xFFFF;
+volatile uint16_t prof_margin_ovf_min = 0xFFFF;
+volatile int16_t  prof_late;
+volatile int16_t  prof_ovf_slots;
+static uint16_t prof_t1ms_start, prof_slot_start, prof_deadline, prof_cca_prev;
+static uint8_t  prof_has_deadline, prof_is_ovf, prof_ready;
+
+#define PROF_TC1_TICKS   128u                                  /* TCF1 ticks per TCC1 tick */
+#define PROF_TCC1_PER    31249u
+#define PROF_CTRLD       (TC_EVACT_CAPT_gc | TC_EVSEL_CH6_gc)  /* CCA <- CH6, CCB <- CH7 */
+
+/* (Re)claim TCF1 from the encoder setup. Interrupts must be off. */
+static void prof_claim(void)
+{
+	if (TCF1.CTRLD == PROF_CTRLD && TCF1.CTRLA == TC_CLKSEL_DIV8_gc) return;
+	TCF1.CTRLA = TC_CLKSEL_OFF_gc;
+	TCF1.CTRLFSET = TC_CMD_RESET_gc;
+	EVSYS.CH6MUX = EVSYS_CHMUX_TCC1_CCA_gc;
+	EVSYS.CH7MUX = EVSYS_CHMUX_TCC1_OVF_gc;
+	EVSYS.CH6CTRL = 0;
+	EVSYS.CH7CTRL = 0;
+	TCF1.PER = 0xFFFF;
+	TCF1.CTRLB = TC1_CCAEN_bm | TC1_CCBEN_bm;   /* normal mode, both channels capture */
+	TCF1.CTRLD = PROF_CTRLD;
+	TCF1.CTRLA = TC_CLKSEL_DIV8_gc;
+	prof_ready = 0;
+}
+
+static uint16_t prof_now(void)
+{
+	uint8_t sreg = SREG;   /* 16-bit timer reads go through the shared TEMP byte */
+	cli();
+	prof_claim();
+	uint16_t v = TCF1.CNT;
+	SREG = sreg;
+	return v;
+}
+
+static void prof_start_slot(void)
+{
+	uint8_t sreg = SREG;
+	cli();
+	prof_claim();
+	uint16_t now = TCF1.CNT;
+	uint16_t cca = TCC1.CCA;   /* already advanced by the core: this slot's deadline */
+	uint16_t eva = 0, evb = 0;
+	uint8_t  ha = 0, hb = 0;
+	while (TCF1.INTFLAGS & TC1_CCAIF_bm) { eva = TCF1.CCA; ha = 1; }   /* drain the capture FIFOs */
+	while (TCF1.INTFLAGS & TC1_CCBIF_bm) { evb = TCF1.CCB; hb = 1; }
+	SREG = sreg;
+
+	prof_slot_start = now;
+	prof_has_deadline = 0;
+	prof_is_ovf = (uint8_t)(prof_ready && cca < prof_cca_prev);   /* CCA restarted: overflow slot */
+	uint16_t ev = 0, d_ticks = 0;
+	if (prof_is_ovf) {
+		if (hb) { ev = evb; d_ticks = cca; prof_has_deadline = 1; }   /* overflow at TCC1 count 0 */
+	} else if (prof_ready && ha && cca <= PROF_TCC1_PER) {
+		ev = eva; d_ticks = (uint16_t)(cca - prof_cca_prev); prof_has_deadline = 1;
+	}
+	if (prof_has_deadline) {
+		uint16_t lat = (uint16_t)(now - ev);
+		uint16_t d = (uint16_t)(d_ticks * PROF_TC1_TICKS);
+		if (lat > prof_lat_max) prof_lat_max = lat;
+		if (lat >= d) prof_has_deadline = 0;   /* started after the compare: the core will not see it */
+		prof_deadline = (uint16_t)(ev + d);
+	}
+	prof_cca_prev = cca;
+	prof_ready = 1;
+}
+
+static void prof_start_1ms(void)  { prof_t1ms_start = prof_now(); }
+
+static void prof_end_1ms(void)
+{
+	uint16_t dt = (uint16_t)(prof_now() - prof_t1ms_start);
+	if (dt > prof_t1ms_max) prof_t1ms_max = dt;
+}
+
+static void prof_slot_end(void)
+{
+	uint16_t now = prof_now();
+	uint16_t dt = (uint16_t)(now - prof_slot_start);
+	if (dt > prof_slot_max) prof_slot_max = dt;
+	if (prof_is_ovf) prof_ovf_slots++;
+	if (!prof_has_deadline) return;
+	int16_t margin = (int16_t)(prof_deadline - now);
+	if (margin < 0) { prof_late++; return; }
+	if (prof_is_ovf) { if ((uint16_t)margin < prof_margin_ovf_min) prof_margin_ovf_min = (uint16_t)margin; }
+	else             { if ((uint16_t)margin < prof_margin_min)     prof_margin_min     = (uint16_t)margin; }
+}
+#endif
+
 void core_callback_t_500us(void) {}
 void core_callback_t_1ms(void)
 {
+#ifdef MOTION_PROFILE_1MS
+	prof_start_1ms();
+#endif
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
 	{
 		/* Homing owns the motor: drop anything queued before it started */
@@ -420,6 +584,9 @@ void core_callback_t_1ms(void)
 	/* Homing state machines start their next legs, then the planner runs */
 	homing_tick_1ms();
 	motion_tick_1ms();
+#ifdef MOTION_PROFILE_1MS
+	prof_end_1ms();
+#endif
 }
 
 /************************************************************************/

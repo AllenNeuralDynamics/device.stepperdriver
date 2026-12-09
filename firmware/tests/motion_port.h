@@ -13,6 +13,8 @@
 #endif
 #include <limits.h>
 #define MOTION_ATOMIC() for (int once_ = 1; once_; once_ = 0)
+#define MOTION_ROM
+#define MOTION_ROM_U16(p)   (*(p))
 void motion_hal_start(uint8_t i, uint16_t period_ticks, bool dir_positive);
 void motion_hal_set_period(uint8_t i, uint16_t period_ticks);
 bool motion_hal_timer_running(uint8_t i);

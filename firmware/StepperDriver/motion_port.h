@@ -23,6 +23,11 @@
  * for 16-bit timer register writes (XMEGA TEMP register hazard). */
 #define MOTION_ATOMIC() ATOMIC_BLOCK(ATOMIC_RESTORESTATE)
 
+/* Constant tables live in flash (motion_tables.h). */
+#include <avr/pgmspace.h>
+#define MOTION_ROM          PROGMEM
+#define MOTION_ROM_U16(p)   pgm_read_word(p)
+
 /* Set the DIR pin and start the pulse timer with the given period. */
 void motion_hal_start(uint8_t i, uint16_t period_ticks, bool dir_positive);
 /* Hand a new period to the timer; takes effect at the next pulse. */
