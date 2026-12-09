@@ -25,8 +25,22 @@ bool initialize_motors(void);
 /* True when the motor's driver is not enabled (moves are refused). */
 bool motor_driver_off(uint8_t i);
 
-/* Re-read a motor's speed registers into the engine (after a register write). */
+/* Re-read a motor's speed registers into the engine (after a register write).
+ * The update is staged over the next command slots; the motor starts no move
+ * until it is done (see stepper_control.c). */
 void refresh_motor_profile(uint8_t motor_index);
+/* For the speed register write handlers, before storing the value: false if
+ * the motor's profile is locked by a Quick move, or if the motor is moving and
+ * would no longer fit the CPU budget at the new cruise speed. */
+bool profile_write_allowed(uint8_t motor_index, uint16_t nominal_us, uint16_t start_us);
+/* Quick moves: stage the motor's profile from its Quick registers (cost: its
+ * step interrupt cost at the Quick cruise speed); the registers stay locked
+ * (quick_profile_busy) until the profile is applied. */
+void quick_profile_request(uint8_t motor_index, uint16_t cost);
+bool quick_profile_busy(uint8_t motor_index);
+/* One step of a staged profile update. Call once per core slot without the
+ * planner and without a periodic event (app.c). */
+void profile_stage_tick(void);
 /* Re-read a motor's travel-limit registers into the engine. */
 void refresh_motor_limits(uint8_t motor_index);
 

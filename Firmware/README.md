@@ -57,9 +57,33 @@ use the same engine. Things worth knowing:
 
 - Stops (end of move, `StopMotors`, inputs, emergency) take effect at the next pulse, so
   the pulse count is always exact; at the slowest configured speed that is up to 16 ms.
-- A move request is refused (error reply) if the pulse rates of all moving motors would
-  exceed the CPU budget: each motor costs ~2.5 µs per pulse and the total must stay
-  under 30% (one motor at 10 µs between pulses, two at 17 µs, four at 34 µs).
+- A move, jog or homing request is refused (error reply) if it would overload the CPU.
+  The Harp core runs its callbacks in a timer interrupt with a 480-512 µs deadline per
+  slot, and overrunning it hangs the device; the 1 ms planner runs there (~30 µs per
+  ramping motor), stretched by the step interrupts (~2.6 µs per pulse) of all moving
+  motors. So the more motors move, the lower the pulse rate they may share, and the
+  fastest motor's pulse interrupt must never wait longer than its period. Fastest
+  admitted speeds: one or two motors at 10 µs between pulses, three at 17 µs, four at
+  29 µs; while an axis homes (each leg start or end changes a profile in that slot),
+  one at 10 µs, two at 15 µs, three at 30 µs, four at 66 µs. On the board, at each non-homing
+  limit with events, the tightest slot ends at least 140 µs before its deadline; with
+  profile writes during the moves too, at least 84 µs (two motors at 10 µs; the step
+  interrupts then take half the CPU). The model and its constants are in `StepperDriver/motion.h`; slot timing is
+  measured on the board with `tests/hw/10_planner_timing.py` (needs a
+  `-DMOTION_PROFILE_1MS` build) and planner cycles in simavr with `tests/cycles/run.sh`.
+- Encoder and AccumulatedSteps events are sent in the core's slots that do not run the
+  planner, which keeps them out of the busiest slot.
+- Motors started by one write to an array register (`MoveRelative`, `MoveAbsolute`,
+  `TriggerQuickMovement`) are admitted together: the write is refused if they would not
+  fit side by side (previously each was only checked against the motors already
+  moving).
+- A speed write (`Motor{n}StepInterval` / `MaximumStepInterval`) to a moving motor is
+  refused if the motor would no longer fit at the new speed.
+- Speed-profile writes and Quick moves take effect about 5 ms later: the profile is
+  recomputed in small steps across the next command slots, so a write never overruns a
+  slot next to fast motors. A move requested in the meantime waits for the new profile;
+  the Quick registers of a motor refuse writes until its triggered Quick move has its
+  profile.
 - Travel limits (`Motor{n}MaxPosition` / `MinPosition`) clamp the target, so a move
   decelerates into the limit instead of stopping abruptly.
 - Step intervals range from 10 to 16000 µs (0.9 allowed 100 to 20000). The pulse timer
@@ -105,7 +129,12 @@ safe instead: unplugged it reads "triggered", and homing gives up after moving
 
 ```sh
 make test       # host-side unit tests of the motion engine, built with clang/gcc
+tests/cycles/run.sh   # planner CPU cycles per tick, in simavr (needs avr-gcc and simavr)
 ```
+
+`StepperDriver/motion_tables.h` (lookup tables of the planner's fast period and square
+root) is generated: `python3 StepperDriver/gen_motion_tables.py > StepperDriver/motion_tables.h`;
+`make test` checks every entry.
 
 Hardware test scripts live in `tests/hw/` and run with uv, which installs the `harp`
 package (https://github.com/harp-tech/python) on first use:

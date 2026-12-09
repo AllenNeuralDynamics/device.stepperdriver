@@ -123,31 +123,77 @@ static void test_limits(void)
 	CHECK(motion_take_stopped_mask() == 1 && sim[0].pulses == 0, "at-limit request emitted %u pulses", sim[0].pulses);
 }
 
+static bool fits(uint16_t isr, uint16_t max_cost, uint8_t n)
+{
+	motion_load_t l = { isr, max_cost, n, 0 };
+	return motion_load_fits(&l);
+}
+
 static void test_admission(void)
 {
 	printf("admission control\n");
 	reset_all();
-	motion_set_profile_us(0, 10, 2000, 2000000);     /* 100k pulses/s: cost 250 */
-	motion_set_profile_us(1, 20, 2000, 2000000);     /* 50k: cost 125 */
-	motion_set_profile_us(2, 100, 2000, 50000);      /* 10k: cost 25 */
-	motion_set_profile_us(3, 50, 2000, 50000);       /* 20k: cost 50 -> would exceed 300 */
-	CHECK(motion[0].cost_permille == 250, "cost0 %u", motion[0].cost_permille);
+	motion_set_profile_us(0, 10, 2000, 2000000);     /* 100k pulses/s: cost 260 */
+	motion_set_profile_us(1, 10, 2000, 2000000);     /* cost 260 */
+	motion_set_profile_us(2, 100, 2000, 50000);      /* 10k: cost 26 */
+	CHECK(motion[0].cost_permille == 260, "cost0 %u", motion[0].cost_permille);
 	CHECK(motion_admit(0), "fast axis alone must be admitted");
 	motion_request(0, 50000);
-	CHECK(!motion_admit(1), "second fast axis must be refused while axis 0 runs");
-	CHECK(motion_admit(2), "slow axis must be admitted next to the fast one");
-	motion_request(2, 1000);
-	CHECK(!motion_admit(3), "third axis exceeding the budget must be refused");
+	CHECK(motion_admit(1), "second axis at 10 us admitted (load 520)");
+	motion_request(1, 50000);
+	CHECK(!motion_admit(2), "slow third axis refused next to two at 10 us (load 546, 3 motors)");
 	run_until_idle(0, 5000);
-	CHECK(motion_admit(1), "fast axis admitted once the other has stopped");
-	/* speeds that together exceed the budget are refused, slower ones accepted */
+	CHECK(motion_admit(2), "slow axis admitted once one fast axis has stopped");
+	/* Edges (motion.h): N motors at P us, all admitted up to the last, which is
+	 * refused when `last_ok` is false. 3 motors fit up to load 473, 4 up to 368. */
+	static const struct { uint8_t n; uint16_t us; bool last_ok; const char *why; } edge[] = {
+		{ 2, 10, true,  "2 x 10 us: load 520" },
+		{ 3, 25, true,  "3 x 25 us: load 312" },
+		{ 3, 20, true,  "3 x 20 us: load 390" },
+		{ 3, 17, true,  "3 x 17 us: load 459" },
+		{ 3, 16, false, "3 x 16 us: load 489" },
+		{ 4, 50, true,  "4 x 50 us: load 208" },
+		{ 4, 29, true,  "4 x 29 us: load 360" },
+		{ 4, 28, false, "4 x 28 us: load 372" },
+	};
+	for (unsigned e = 0; e < sizeof edge / sizeof edge[0]; e++) {
+		reset_all();
+		for (int i = 0; i < edge[e].n; i++) motion_set_profile_us(i, edge[e].us, 2000, 1000000);
+		for (int i = 0; i + 1 < edge[e].n; i++) { CHECK(motion_admit(i), "%s: motor %d", edge[e].why, i); motion_request(i, 1000); }
+		CHECK(motion_admit(edge[e].n - 1) == edge[e].last_ok, "%s: last motor", edge[e].why);
+	}
+	/* the slot budget follows the number of motors, so a slow fourth motor is
+	 * refused next to three that fit on their own */
 	reset_all();
-	for (int i = 0; i < 4; i++) motion_set_profile_us(i, 34, 2000, 1000000);   /* 29.4k: cost 74 each -> 296 total OK */
-	for (int i = 0; i < 4; i++) { CHECK(motion_admit(i), "4 x 34 us must fit"); motion_request(i, 1000); }
+	for (int i = 0; i < 3; i++) { motion_set_profile_us(i, 20, 2000, 1000000); CHECK(motion_admit(i), "3 x 20 us"); motion_request(i, 1000); }
+	motion_set_profile_us(3, 10000, 10000, 1000000);   /* 100 pulses/s: ISR cost 0 */
+	CHECK(!motion_admit(3), "4th motor refused on the slot budget alone (load 390 > 368)");
+	/* the two rules on their own */
+	CHECK(fits(368, 92, 4) && !fits(369, 92, 4), "4-motor slot edge");
+	CHECK(fits(473, 158, 3) && !fits(474, 158, 3), "3-motor slot edge");
+	CHECK(fits(300, 239, 3) && !fits(300, 240, 3), "pulse latency edge: 3 motors, fastest at ~10.9 us");
+	CHECK(fits(520, 260, 2), "2 x 10 us within the latency rule");
+	CHECK(fits(0, 0, 0), "nothing moving");
+
+	/* array registers: motors starting together are admitted together */
 	reset_all();
-	for (int i = 0; i < 4; i++) motion_set_profile_us(i, 30, 2000, 1000000);   /* 33k: cost 83 -> 4th refused */
-	for (int i = 0; i < 3; i++) { CHECK(motion_admit(i), "3 x 30 us must fit"); motion_request(i, 1000); }
-	CHECK(!motion_admit(3), "4 x 30 us must be refused");
+	for (int i = 0; i < 4; i++) motion_set_profile_us(i, 10, 2000, 1000000);
+	for (int i = 0; i < 4; i++) CHECK(motion_admit(i), "each motor at 10 us alone fits (motor %d)", i);
+	CHECK(!motion_admit_mask(0x0F), "four at 10 us together refused");
+	CHECK(motion_admit_mask(0x03), "two at 10 us together admitted");
+	for (int i = 0; i < 4; i++) motion_set_profile_us(i, 50, 2000, 1000000);
+	CHECK(motion_admit_mask(0x0F), "four at 50 us together admitted");
+	motion_request(0, 1000);
+	motion_set_profile_us(1, 10, 2000, 1000000);
+	CHECK(!motion_admit_mask(0x0E), "three more next to a running one: 10 + 2 x 50 us + running 50 us refused");
+	/* a held motor (staged profile update, move waiting) counts as moving */
+	reset_all();
+	for (int i = 0; i < 4; i++) motion_set_profile_us(i, 20, 2000, 1000000);   /* 130 each */
+	motion_hold(3, true);
+	for (int i = 0; i < 2; i++) { CHECK(motion_admit(i), "motor %d next to a held one", i); motion_request(i, 1000); }
+	CHECK(!motion_admit(2), "4th counted with the held motor: load 520 refused");
+	motion_hold(3, false);
+	CHECK(motion_admit(2), "released: 3 motors, load 390 admitted");
 }
 
 static void test_retarget_and_stop(void)
@@ -275,12 +321,16 @@ static void test_jog(void)
 	motion_jog(0, 10000.0f, true);
 	sim_run_ms(100);
 	CHECK(!sim[0].running && pos[0] == 300 && sim[0].hw_position == 300, "jog hit limit at %d", pos[0]);
-	/* admission: a jog that exceeds the budget next to a fast motor is refused */
+	/* admission: a jog that would overload the slot next to two fast motors is refused */
 	reset_all();
-	motion_set_profile(1, 800.0f, 100000.0f, 2.0e6f);     /* cost 250 */
-	motion_request(1, 100000);
-	CHECK(!motion_jog(0, 40000.0f, true), "jog of cost 100 refused next to cost 250");
-	CHECK(motion_jog(0, 10000.0f, true), "jog of cost 25 admitted next to cost 250");
+	for (int i = 1; i < 3; i++) { motion_set_profile_us(i, 12, 2000, 2000000); motion_request(i, 100000); }   /* 2 x 217 */
+	CHECK(!motion_jog(0, 20000.0f, true), "3rd motor jog of cost 52 refused (load 486 > 473)");
+	CHECK(motion_jog(0, 10000.0f, true), "3rd motor jog of cost 26 admitted (load 460)");
+	/* a jog counts as a moving motor for the planner slot budget */
+	reset_all();
+	for (int i = 1; i < 4; i++) { motion_set_profile_us(i, 25, 2000, 1000000); motion_request(i, 100000); }   /* 3 x 104 */
+	CHECK(!motion_jog(0, 30000.0f, true), "4th motor jog of cost 78 refused (load 390 > 368)");
+	CHECK(motion_jog(0, 20000.0f, true), "4th motor jog of cost 52 admitted (load 364)");
 }
 
 /* ------------------------------------------------------------------------ */
@@ -481,18 +531,215 @@ static void test_homing_concurrent(void)
 	CHECK(ms > 0 && homing_state() == 0x0F, "all homed: 0x%02x", homing_state());
 	for (uint8_t i = 0; i < 4; i++)
 		CHECK(pos[i] == 0 && sim[i].hw_position == -1, "axis %u: pos %d hw %d", i, pos[i], sim[i].hw_position);
-	/* admission: two axes at 10 us (cost 250 each) do not fit */
-	for (uint8_t i = 0; i < 4; i++) p[i].fast_us = 10;
-	CHECK(!homing_admit(0x03, p), "two fast axes refused");
-	CHECK(homing_admit(0x01, p), "one fast axis admitted");
-	/* ...and an axis between two legs keeps its share */
+	/* admission while homing (slot budget includes one profile change):
+	 * four axes at 66 us fit (load 156 <= 157), at 65 us they do not (160) */
+	for (uint8_t i = 0; i < 4; i++) p[i].fast_us = 66;
+	CHECK(homing_admit(0x0F, p), "four axes at 66 us admitted");
+	for (uint8_t i = 0; i < 4; i++) p[i].fast_us = 65;
+	CHECK(!homing_admit(0x0F, p), "four axes at 65 us refused");
+	CHECK(homing_admit(0x07, p), "three axes at 65 us admitted");
+	/* two axes: 15 us fits (load 346 <= 368), 14 us does not (372); one at 10 us does */
+	for (uint8_t i = 0; i < 4; i++) p[i].fast_us = 14;
+	CHECK(!homing_admit(0x03, p), "two axes at 14 us refused");
+	for (uint8_t i = 0; i < 4; i++) p[i].fast_us = 15;
+	CHECK(homing_admit(0x03, p), "two axes at 15 us admitted");
 	p[0].fast_us = 10;
+	CHECK(homing_admit(0x01, p), "one axis at 10 us admitted");
+	/* ...and axes between two legs keep their share */
+	p[0].fast_us = 15;
 	homing_start(0, &p[0]);
-	CHECK(!homing_admit(0x02, p), "budget reserved for an axis between legs");
+	homing_start(1, &p[1]);
+	CHECK(!homing_admit(0x04, p), "budget reserved for axes between legs");
+	/* a move next to a homing axis pays for the homing slot term too */
+	reset_all();
+	place(0, 4000); sim_set_endstop(0, 0, 0, true, false);
+	p[0] = home_params(0);
+	homing_start(0, &p[0]);
+	sim_run_ms(5);                                    /* searching, limits suspended */
+	for (int i = 1; i < 3; i++) motion_set_profile_us(i, 100, 2000, 1000000);
+	motion_set_profile_us(3, 50, 2000, 1000000);
+	CHECK(motion_admit(1) && motion_admit(2), "moves next to a homing axis");
+	motion_request(1, 1000); motion_request(2, 1000);
+	CHECK(motion_admit(3), "4th axis at 50 us next to three at 100 us, one homing (load 130)");
+	motion_set_profile_us(3, 20, 2000, 1000000);   /* load 78 + 130 = 208: fits 4 motors (368), not while homing (157) */
+	CHECK(!motion_admit(3), "4th axis at 20 us refused while homing");
+}
+
+/* ------------------------------------------------------------------------ */
+/* Fast period / sqrt helpers and the incremental stop distance             */
+/* ------------------------------------------------------------------------ */
+#include <motion_port.h>
+#include "motion_tables.h"
+
+static void test_fast_helpers(void)
+{
+	printf("fast period and sqrt helpers\n");
+	/* the tables match gen_motion_tables.py's formulas */
+	int bad = 0;
+	for (int i = 0; i <= 256; i++) {
+		double m = 1.0 + i / 256.0;
+		long sq_odd = lround(32768.0 * sqrt(2.0 * m)); if (sq_odd > 65535) sq_odd = 65535;
+		if (motion_recip_tab[i] != lround(65536.0 / m) - 1) bad++;
+		if (motion_sqrt_tab[0][i] != lround(32768.0 * sqrt(m))) bad++;
+		if (motion_sqrt_tab[1][i] != sq_odd) bad++;
+	}
+	CHECK(bad == 0, "%d table entries differ from their formula", bad);
+
+	/* period: within one tick of the exact rounded value up to 16000 ticks (two
+	 * above); before rounding, within half a tick plus 3e-5 relative of the
+	 * exact quotient; monotonic */
+	int off = 0, nonmono = 0; double worst = 0; uint16_t prev = 0xFFFF;
+	for (double v = 0.5; v < 2.0e5; v *= 1.00001) {
+		uint16_t f = motion_period_fast((float)v);
+		double exact = 4.0e6 / (double)(float)v;
+		double ex_r = floor(exact + 0.5);
+		if (ex_r < MOTION_MIN_PERIOD_TICKS) ex_r = MOTION_MIN_PERIOD_TICKS;
+		if (ex_r > MOTION_MAX_PERIOD_TICKS) ex_r = MOTION_MAX_PERIOD_TICKS;
+		if (fabs(f - ex_r) > (ex_r <= 16000 ? 1.0 : 2.0)) off++;
+		if (exact > MOTION_MIN_PERIOD_TICKS && exact < MOTION_MAX_PERIOD_TICKS) {
+			double rel = (fabs(f - exact) - 0.5) / exact;   /* error beyond the rounding */
+			if (rel > worst) worst = rel;
+		}
+		if (f > prev) nonmono++;
+		prev = f;
+	}
+	CHECK(off == 0, "%d speeds more than one tick off", off);
+	CHECK(worst < 3e-5, "period relative error beyond rounding %.2e", worst);
+	CHECK(nonmono == 0, "%d non-monotonic periods", nonmono);
+
+	/* sqrt: relative error < 2e-5 from 1e-6 to 1e15 */
+	worst = 0;
+	for (double x = 1e-6; x < 1e15; x *= 1.0001) {
+		double rel = fabs(motion_sqrt_fast((float)x) - sqrt((double)(float)x)) / sqrt((double)(float)x);
+		if (rel > worst) worst = rel;
+	}
+	CHECK(worst < 2e-5, "sqrt relative error %.2e", worst);
+	CHECK(motion_sqrt_fast(0.0f) == 0.0f && motion_sqrt_fast(-4.0f) == 0.0f, "sqrt of 0 / negative");
+
+	/* reciprocal: relative error < 3e-5 from 1e-6 to 1e15 */
+	worst = 0;
+	for (double x = 1e-6; x < 1e15; x *= 1.0001) {
+		double xf = (double)(float)x;
+		double rel = fabs(motion_recip_fast((float)x) * xf - 1.0);
+		if (rel > worst) worst = rel;
+	}
+	CHECK(worst < 3e-5, "reciprocal relative error %.2e", worst);
+	CHECK(motion_recip_fast(1.0f) == 1.0f && motion_recip_fast(4.0f) == 0.25f, "reciprocal of powers of two");
+
+	/* A long ramp (5000 accelerating ticks): the stop distance, kept up to date by
+	 * additions, must still trigger the deceleration where the exact formula
+	 * would. Triangle move: peak speed and duration match the ideal triangle. */
+	reset_all();
+	float v0 = 500.0f, a = 20000.0f;
+	motion_set_profile(0, v0, 100000.0f, a);
+	motion_request(0, 400000);
+	int ms = run_until_idle(0, 30000);
+	double vp = sqrt((double)v0 * v0 + (double)a * 400000.0);     /* d/2 = (vp^2 - v0^2) / 2a */
+	double t_ideal = 2.0 * (vp - v0) / a;
+	CHECK(ms > 0 && sim[0].hw_position == 400000, "long triangle landed at %d", sim[0].hw_position);
+	CHECK(abs((int)sim[0].min_per - (int)lround(4.0e6 / vp)) <= 1, "peak period %u vs ideal %.2f", sim[0].min_per, 4.0e6 / vp);
+	CHECK(fabs(ms * 1e-3 - t_ideal) < 0.02, "long triangle took %d ms vs ideal %.0f ms", ms, t_ideal * 1e3);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Staged profile updates                                                    */
+/* ------------------------------------------------------------------------ */
+static int profile_diff(uint8_t x, uint8_t y)
+{
+	const motion_t *a = &motion[x], *b = &motion[y];
+	int d = 0;
+#define FEQ(f) do { if (memcmp(&a->f, &b->f, sizeof a->f) != 0) { d++; printf("    field " #f " differs\n"); } } while (0)
+	FEQ(a); FEQ(adt); FEQ(inv_2a); FEQ(k1); FEQ(v0); FEQ(dec_k); FEQ(sd0); FEQ(step0); FEQ(per_v0);
+	FEQ(vmax); FEQ(per_vmax); FEQ(cruise_trigger); FEQ(cost_permille);
+#undef FEQ
+	return d;
+}
+
+static int stage_run(void)   /* returns the number of steps */
+{
+	int n = 0;
+	while (motion_stage_busy()) { motion_stage_step(); n++; if (n > 10) break; }
+	return n;
+}
+
+static void test_staged_profile(void)
+{
+	printf("staged profile updates\n");
+	/* staged == synchronous, bit for bit: microsecond API */
+	static const struct { uint16_t nom, start; uint32_t acc; } chg[] = {
+		{ 100, 2000, 500000 },   /* initial */
+		{ 50, 2000, 500000 },    /* cruise speed only */
+		{ 50, 1000, 500000 },    /* start speed */
+		{ 50, 1000, 200000 },    /* acceleration */
+		{ 20, 300, 3000000 },    /* everything */
+		{ 20, 300, 3000000 },    /* nothing */
+	};
+	reset_all();
+	for (unsigned k = 0; k < sizeof chg / sizeof chg[0]; k++) {
+		motion_set_profile_us(0, chg[k].nom, chg[k].start, chg[k].acc);
+		CHECK(motion_stage_begin_us(1, chg[k].nom, chg[k].start, chg[k].acc), "stage begin %u", k);
+		int steps = stage_run();
+		CHECK(profile_diff(0, 1) == 0, "us change %u: staged differs from synchronous (%d steps)", k, steps);
+		if (k == sizeof chg / sizeof chg[0] - 1) CHECK(steps == 0, "no change must not stage (%d steps)", steps);
+		else if (k > 0) CHECK(steps == 4, "change %u took %d steps", k, steps);
+	}
+	/* float API */
+	motion_set_profile(0, 700.0f, 45000.0f, 1.5e6f);
+	motion_stage_begin(1, 700.0f, 45000.0f, 1.5e6f);
+	stage_run();
+	CHECK(profile_diff(0, 1) == 0, "float change: staged differs from synchronous");
+	/* one motor at a time */
+	CHECK(motion_stage_begin_us(2, 30, 2000, 400000), "first stage");
+	CHECK(!motion_stage_begin_us(3, 30, 2000, 400000), "second stage refused while the first runs");
+	motion_stage_step();
+	CHECK(motion[2].per_vmax != 120, "profile changes only at commit");
+	stage_run();
+	CHECK(motion[2].per_vmax == 120 && motion_stage_begin_us(3, 30, 2000, 400000), "commit, then the next");
+	stage_run();
+	/* the new cost counts for admission at once, the larger of old and new until committed */
+	reset_all();
+	motion_set_profile_us(0, 100, 2000, 500000);              /* cost 26 */
+	motion_stage_begin_us(0, 20, 2000, 500000);               /* cost 130 */
+	CHECK(motion[0].cost_permille == 130, "staged cost %u", motion[0].cost_permille);
+	stage_run();
+	motion_stage_begin_us(0, 100, 2000, 500000);
+	CHECK(motion[0].cost_permille == 130, "slower: old cost kept until commit (%u)", motion[0].cost_permille);
+	stage_run();
+	CHECK(motion[0].cost_permille == 26, "committed cost %u", motion[0].cost_permille);
+
+	/* hold: no launch, not idle; released: launches */
+	reset_all();
+	motion_hold(2, true);
+	CHECK(motion_request(2, 500) == 500, "held motor returns the request");
+	sim_run_ms(5);
+	CHECK(!sim[2].running && sim[2].pulses == 0 && !motion_is_idle(2), "held motor stays put and is not idle");
+	CHECK(motion_jog(2, 5000.0f, true), "jog accepted while held");
+	sim_run_ms(5);
+	CHECK(!sim[2].running, "held motor does not start the jog");
+	motion_jog_stop(2);
+	motion_hold(2, false);
+	CHECK(motion_is_idle(2) && motion_request(2, 500) == 0, "released motor launches");
+	run_until_idle(2, 2000);
+	CHECK(sim[2].hw_position == 500, "released move landed at %d", sim[2].hw_position);
+
+	/* a staged change on a moving motor applies at commit; the count stays exact */
+	reset_all();
+	motion_set_profile_us(0, 50, 2000, 200000);
+	motion_request(0, 20000);
+	sim_run_ms(150);                                           /* cruising at 50 us */
+	CHECK(sim[0].min_per == 200, "cruising at 50 us (min period %u)", sim[0].min_per);
+	motion_stage_begin_us(0, 25, 2000, 200000);               /* faster */
+	for (int k = 0; k < 4; k++) { sim_run_ms(1); motion_stage_step(); }
+	sim_run_ms(200);
+	CHECK(sim[0].min_per == 100, "re-accelerated to 25 us after the commit (min period %u)", sim[0].min_per);
+	int ms = run_until_idle(0, 5000);
+	CHECK(ms > 0 && sim[0].hw_position == 20000 && pos[0] == 20000, "move with a staged change landed at %d", sim[0].hw_position);
 }
 
 int main(void)
 {
+	test_fast_helpers();
+	test_staged_profile();
 	test_jog();
 	test_exact_counts();
 	test_trapezoid_shape();
