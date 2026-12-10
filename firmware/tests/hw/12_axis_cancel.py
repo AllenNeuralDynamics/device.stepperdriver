@@ -68,6 +68,7 @@ park = round(args.park_mm / args.mm_per_pulse)
 
 stops = []          # (time, mask) of MotorStopped events for this motor
 errors = []         # write replies with the error flag set
+acked = []          # addresses of write replies since the last burst
 lock = threading.Lock()
 
 
@@ -76,9 +77,11 @@ def on_msg(msg):
         if bytes(msg.payload_bytes)[0] & (1 << (4 + m)):
             with lock:
                 stops.append(time.time())
-    elif msg.message_type == MessageType.Write and msg.has_error:
+    elif msg.message_type == MessageType.Write:
         with lock:
-            errors.append(msg.address)
+            acked.append(msg.address)
+            if msg.has_error:
+                errors.append(msg.address)
 
 
 dev.subscribe_all(on_msg, message_types=(MessageType.Event, MessageType.Write))
@@ -95,13 +98,29 @@ def go_park():
 def burst(*frames, gap_s=0.0015):
     """Send frames close together. Not in one serial write: the core keeps only the
     first of several frames that arrive back to back (measured on the rig: a second
-    frame is always lost with no gap, sometimes with 0.5 ms, never with 1 ms or more)."""
+    frame is always lost with no gap, sometimes with 0.5 ms; a third frame 1.5 ms after
+    the second is sometimes lost too). Returns the addresses sent, for all_acked()."""
+    with lock:
+        acked.clear()
     for k, f in enumerate(frames):
         if k:
             t = time.perf_counter()
             while time.perf_counter() - t < gap_s:
                 pass
         dev._transport.write(f)
+    return [f[2] for f in frames]
+
+
+def all_acked(addresses, wait_s=0.05):
+    """True once the device has replied to every frame of the burst. A frame without a
+    reply was dropped by the core, so the trial says nothing about the firmware."""
+    t0 = time.time()
+    while time.time() - t0 < wait_s:
+        with lock:
+            if all(a in acked for a in addresses):
+                return True
+        time.sleep(0.005)
+    return False
 
 
 def settle_and_judge(name, p_at_stop, expect_desc):
@@ -122,22 +141,37 @@ for t in range(args.trials):
     print(f"trial {t + 1}")
 
     # reversal remainder
-    go_park()
-    write(dev, getattr(sd, f"{M}MoveRelative"), 4000)
-    time.sleep(0.1)
-    burst(frame(getattr(sd, f"{M}MoveRelative"), "S32", -8000), frame(sd.StopMotors, "U8", 1 << m))
-    time.sleep(0.03)                       # the stop lands at the next pulse
-    results.setdefault("reversal", []).append(
-        settle_and_judge("reversal", position(dev, m), "the queued reversal would be about -4800"))
+    for attempt in range(5):
+        go_park()
+        write(dev, getattr(sd, f"{M}MoveRelative"), 4000)
+        time.sleep(0.1)
+        sent = burst(frame(getattr(sd, f"{M}MoveRelative"), "S32", -8000), frame(sd.StopMotors, "U8", 1 << m))
+        time.sleep(0.03)                   # the stop lands at the next pulse
+        p_stop = position(dev, m)
+        if all_acked(sent):
+            results.setdefault("reversal", []).append(
+                settle_and_judge("reversal", p_stop, "the queued reversal would be about -4800"))
+            break
+        wait_stopped(dev, m, timeout_s=10)
+        print("  reversal  (a frame got no reply: dropped by the core, retrying)")
 
     # held motor, relative and absolute
     for name, mv in (("held-rel", frame(getattr(sd, f"{M}MoveRelative"), "S32", 800)),
                      ("held-abs", frame(getattr(sd, f"{M}MoveAbsolute"), "S32", park + 800))):
-        go_park()
-        p0 = position(dev, m)
-        burst(frame(getattr(sd, f"{M}StepInterval"), "U16", other_interval), mv, frame(sd.StopMotors, "U8", 1 << m))
-        results.setdefault(name, []).append(settle_and_judge(name, p0, "a leak moves +800"))
-        write(dev, getattr(sd, f"{M}StepInterval"), interval)
+        for attempt in range(5):
+            go_park()
+            p0 = position(dev, m)
+            sent = burst(frame(getattr(sd, f"{M}StepInterval"), "U16", other_interval), mv,
+                         frame(sd.StopMotors, "U8", 1 << m))
+            ok = all_acked(sent)
+            if ok:
+                results.setdefault(name, []).append(settle_and_judge(name, p0, "a leak moves +800"))
+            else:
+                wait_stopped(dev, m, timeout_s=10)
+                print(f"  {name:9s} (a frame got no reply: dropped by the core, retrying)")
+            write(dev, getattr(sd, f"{M}StepInterval"), interval)
+            if ok:
+                break
 
     # a stop must not get in the way of the next command
     go_park()
@@ -151,12 +185,19 @@ for t in range(args.trials):
 
 if args.disable:
     print("disable check (homing is lost; re-home afterwards)")
-    go_park()
-    p0 = position(dev, m)
-    burst(frame(getattr(sd, f"{M}StepInterval"), "U16", other_interval),
-          frame(getattr(sd, f"{M}MoveRelative"), "S32", 800), frame(sd.DisableDriver, "U8", 1 << m))
-    time.sleep(1.0)
-    moved = position(dev, m) - p0
+    for attempt in range(5):
+        go_park()
+        p0 = position(dev, m)
+        sent = burst(frame(getattr(sd, f"{M}StepInterval"), "U16", other_interval),
+                     frame(getattr(sd, f"{M}MoveRelative"), "S32", 800), frame(sd.DisableDriver, "U8", 1 << m))
+        ok = all_acked(sent)
+        time.sleep(1.0)
+        moved = position(dev, m) - p0
+        if ok:
+            break
+        print("  disable   (a frame got no reply: dropped by the core, retrying)")
+        write(dev, getattr(sd, f"{M}StepInterval"), interval)
+        enable(dev, 1 << m)
     print(f"  {'disable':9s} {'LEAK ' if abs(moved) > 20 else 'clean'} AccumulatedSteps changed by {moved:+d} "
           f"with the driver disabled (a leak counts +800 pulses that never moved the motor)")
     results["disable"] = ["LEAK" if abs(moved) > 20 else "clean"]
