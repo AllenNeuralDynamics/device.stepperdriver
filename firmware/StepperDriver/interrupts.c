@@ -35,7 +35,7 @@ uint8_t inputs_previous_read = 0;
 /* InputNOpMode stops leave a homing motor alone: homing watches its own edges */
 static void stop_unless_homing(uint8_t motor)
 {
-	if (!homing_is_active(motor)) if_moving_stop_rotation(motor);
+	if (!homing_is_active(motor) && motor_is_moving(motor)) axis_cancel(motor);
 }
 
 /************************************************************************/ 
@@ -221,7 +221,7 @@ ISR(PORTC_INT1_vect, ISR_NAKED)
 	uint8_t prev_reg = app_regs.REG_MOTOR_RAISED_ERROR;	
 	
 	clr_DRIVE_ENABLE_M0;
-	if_moving_stop_rotation(0);   /* reported by the 1 ms callback */
+	axis_cancel(0);   /* reported by the 1 ms callback */
 	homing_lost(B_MOTOR0);
 	clr_LED_M0;
 		
@@ -246,7 +246,7 @@ ISR(PORTD_INT1_vect, ISR_NAKED)
 	uint8_t prev_reg = app_regs.REG_MOTOR_RAISED_ERROR;
 	
 	clr_DRIVE_ENABLE_M1;
-	if_moving_stop_rotation(1);   /* reported by the 1 ms callback */
+	axis_cancel(1);   /* reported by the 1 ms callback */
 	homing_lost(B_MOTOR1);
 	clr_LED_M1;
 		
@@ -271,7 +271,7 @@ ISR(PORTE_INT1_vect, ISR_NAKED)
 	uint8_t prev_reg = app_regs.REG_MOTOR_RAISED_ERROR;
 	
 	clr_DRIVE_ENABLE_M2;
-	if_moving_stop_rotation(2);   /* reported by the 1 ms callback */
+	axis_cancel(2);   /* reported by the 1 ms callback */
 	homing_lost(B_MOTOR2);
 	clr_LED_M2;
 	
@@ -296,7 +296,7 @@ ISR(PORTJ_INT1_vect, ISR_NAKED)
 	uint8_t prev_reg = app_regs.REG_MOTOR_RAISED_ERROR;
 		
 	clr_DRIVE_ENABLE_M3;
-	if_moving_stop_rotation(3);   /* reported by the 1 ms callback */
+	axis_cancel(3);   /* reported by the 1 ms callback */
 	homing_lost(B_MOTOR3);
 	clr_LED_M3;
 		
@@ -345,10 +345,10 @@ ISR(PORTQ_INT1_vect, ISR_NAKED)
 				enable_counter = 1;
 				
 				/* Stops are reported by the 1 ms callback */
-				if_moving_stop_rotation(0);
-				if_moving_stop_rotation(1);
-				if_moving_stop_rotation(2);
-				if_moving_stop_rotation(3);
+				axis_cancel(0);
+				axis_cancel(1);
+				axis_cancel(2);
+				axis_cancel(3);
 				homing_lost(B_MOTOR0 | B_MOTOR1 | B_MOTOR2 | B_MOTOR3);
 				
 				clr_DRIVE_ENABLE_M0; clr_LED_M0;
@@ -376,10 +376,10 @@ ISR(PORTQ_INT1_vect, ISR_NAKED)
 				enable_counter = 1;
 				
 				/* Stops are reported by the 1 ms callback */
-				if_moving_stop_rotation(0);
-				if_moving_stop_rotation(1);
-				if_moving_stop_rotation(2);
-				if_moving_stop_rotation(3);
+				axis_cancel(0);
+				axis_cancel(1);
+				axis_cancel(2);
+				axis_cancel(3);
 				homing_lost(B_MOTOR0 | B_MOTOR1 | B_MOTOR2 | B_MOTOR3);
 				
 				clr_DRIVE_ENABLE_M0; clr_LED_M0;

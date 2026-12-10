@@ -236,10 +236,10 @@ void core_callback_visualen_to_off(void)
 /************************************************************************/
 void core_callback_device_to_standby(void)
 {
-	stop_rotation(0);
-	stop_rotation(1);
-	stop_rotation(2);
-	stop_rotation(3);
+	axis_cancel(0);
+	axis_cancel(1);
+	axis_cancel(2);
+	axis_cancel(3);
 }
 void core_callback_device_to_active(void) {}
 void core_callback_device_to_enchanced_active(void) {}

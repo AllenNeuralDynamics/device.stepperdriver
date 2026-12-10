@@ -394,27 +394,27 @@ bool app_write_REG_DISABLE_DRIVER(void *a)
 	{
 		clr_DRIVE_ENABLE_M0;
 		clr_LED_M0;
-		stop_rotation(0);
+		axis_cancel(0);
 		motors_enabled_mask &= ~B_MOTOR0;
 	}
 	if (reg & B_MOTOR1)
 	{
 		clr_DRIVE_ENABLE_M1;
 		clr_LED_M1;
-		stop_rotation(1);
+		axis_cancel(1);
 		motors_enabled_mask &= ~B_MOTOR1;
 	}
 	if (reg & B_MOTOR2)
 	{
 		clr_DRIVE_ENABLE_M2;
 		clr_LED_M2;
-		stop_rotation(2);
+		axis_cancel(2);
 		motors_enabled_mask &= ~B_MOTOR2;
 	}
 	if (reg & B_MOTOR3)
 	{	clr_DRIVE_ENABLE_M3;
 		clr_LED_M3;
-		stop_rotation(3);
+		axis_cancel(3);
 		motors_enabled_mask &= ~B_MOTOR3;
 	}
 
@@ -1277,7 +1277,7 @@ void app_read_REG_MOTOR_RAISED_ERROR(void)
 	app_regs.REG_MOTOR_RAISED_ERROR |= (!read_ERROR_M0) ? B_MOTOR0 : 0;
 	app_regs.REG_MOTOR_RAISED_ERROR |= (!read_ERROR_M1) ? B_MOTOR1 : 0;
 	app_regs.REG_MOTOR_RAISED_ERROR |= (!read_ERROR_M2) ? B_MOTOR2 : 0;
-	app_regs.REG_MOTOR_RAISED_ERROR |= (!read_ERROR_M0) ? B_MOTOR3 : 0;
+	app_regs.REG_MOTOR_RAISED_ERROR |= (!read_ERROR_M3) ? B_MOTOR3 : 0;
 }
 
 bool app_write_REG_MOTOR_RAISED_ERROR(void *a) { return false; }
@@ -2066,10 +2066,10 @@ bool app_write_REG_STOP_MOTORS(void *a)
 	uint8_t reg = *((uint8_t*)a);
 	
 	homing_cancel(reg);
-	if (reg & B_MOTOR0) stop_rotation (0);
-	if (reg & B_MOTOR1) stop_rotation (1);
-	if (reg & B_MOTOR2) stop_rotation (2);
-	if (reg & B_MOTOR3) stop_rotation (3);
+	if (reg & B_MOTOR0) axis_cancel(0);
+	if (reg & B_MOTOR1) axis_cancel(1);
+	if (reg & B_MOTOR2) axis_cancel(2);
+	if (reg & B_MOTOR3) axis_cancel(3);
 
 	app_regs.REG_STOP_MOTORS = reg;
 	return true;
