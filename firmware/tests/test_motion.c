@@ -346,6 +346,77 @@ static void test_jog(void)
 	CHECK(motion_jog(0, 20000.0f, true), "4th motor jog of cost 52 admitted (load 364)");
 }
 
+/* Jog requests launch at the next planner tick; until then they must still count
+ * for admission (audit d0025ed finding 5: StepRelative [10,10,10,10] started all four). */
+static void test_pending_jog_admission(void)
+{
+	printf("pending jogs count for admission\n");
+	reset_all();
+	CHECK(motion_jog(0, 100000.0f, true), "1st jog at 10 us admitted");
+	CHECK(motion_jog(1, 100000.0f, true), "2nd jog at 10 us admitted next to a pending one (load 520)");
+	CHECK(!motion_jog(2, 100000.0f, true), "3rd jog at 10 us refused next to two pending ones");
+	motion_set_profile_us(3, 10, 2000, 1000000);
+	CHECK(!motion_admit(3), "positioning move at 10 us refused next to two pending jogs");
+	motion_load_t l;
+	motion_load_running(&l, 0);
+	CHECK(l.moving == 2 && l.isr_permille == 520, "pending jogs in the load: %u motors, %u permille", l.moving, l.isr_permille);
+	sim_run_ms(2);
+	CHECK(sim[0].running && sim[1].running && !sim[2].running, "only the two admitted jogs run");
+	/* four at 20 us, one after the other within a tick: the 4th is refused (load 520 > 368) */
+	reset_all();
+	for (int i = 0; i < 3; i++) CHECK(motion_jog(i, 50000.0f, true), "jog %d at 20 us admitted", i);
+	CHECK(!motion_jog(3, 50000.0f, true), "4th jog at 20 us refused before any has launched");
+	/* a jog waiting to replace a positioning move counts at the larger of the two */
+	reset_all();
+	motion_set_profile_us(0, 10, 2000, 2000000);   /* cost 260 */
+	motion_request(0, 50000);
+	sim_run_ms(5);
+	motion_jog(0, 100.0f, true);                   /* cost 0, pending until the move has stopped */
+	motion_load_running(&l, 0);
+	CHECK(l.isr_permille == 260, "move being replaced by a slow jog still counts 260 (got %u)", l.isr_permille);
+}
+
+/* A request that arrives after the last pulse but before the planner closes the
+ * move (audit d0025ed finding 10): it must start a new move, not extend the
+ * finished one. Also after a completed stop: the new move starts from the true position. */
+static void run_until_timer_stops(uint8_t i)
+{
+	for (int ms = 0; ms < 100000 && sim[i].running; ms++) {
+		for (int k = 0; k < 10 && sim[i].running; k++) sim_advance(0.0001);
+		if (!sim[i].running) break;       /* stopped mid-millisecond: leave the tick for the test */
+		homing_tick_1ms();
+		motion_tick_1ms();
+	}
+}
+
+static void test_request_after_last_pulse(void)
+{
+	printf("request between the last pulse and the next planner tick\n");
+	reset_all();
+	motion_set_profile_us(0, 100, 2000, 100000);
+	motion_request(0, 100);
+	sim_run_ms(1);
+	run_until_timer_stops(0);
+	CHECK(motion[0].stopped && motion[0].running, "window reproduced: timer off, move not closed yet");
+	CHECK(motion_request(0, 10) == 0, "follow-on request accepted");
+	CHECK(run_until_idle(0, 2000) > 0, "follow-on move finished");
+	CHECK(sim[0].hw_position == 110 && pos[0] == 110, "follow-on made: hw %d, position %d (expected 110)", sim[0].hw_position, pos[0]);
+
+	/* the same after a stop request, with the planner not yet run */
+	reset_all();
+	motion_set_profile_us(0, 100, 2000, 100000);
+	motion_request(0, 5000);
+	sim_run_ms(20);
+	motion_request_stop(0);
+	run_until_timer_stops(0);
+	int32_t stopped_at = sim[0].hw_position;
+	CHECK(motion[0].stopped, "stop completed, not closed yet");
+	CHECK(motion_request(0, 50) == 0, "new request after the stop accepted");
+	CHECK(run_until_idle(0, 2000) > 0, "new move finished");
+	CHECK(sim[0].hw_position == stopped_at + 50 && pos[0] == sim[0].hw_position,
+	      "position after stop + 50: hw %d, register %d (expected %d)", sim[0].hw_position, pos[0], stopped_at + 50);
+}
+
 /* ------------------------------------------------------------------------ */
 /* Homing                                                                    */
 /* ------------------------------------------------------------------------ */
@@ -754,6 +825,8 @@ int main(void)
 	test_fast_helpers();
 	test_staged_profile();
 	test_jog();
+	test_pending_jog_admission();
+	test_request_after_last_pulse();
 	test_exact_counts();
 	test_trapezoid_shape();
 	test_limits();

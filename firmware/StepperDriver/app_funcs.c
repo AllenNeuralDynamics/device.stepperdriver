@@ -1902,159 +1902,83 @@ bool app_write_REG_MOTOR3_MIN_POSITION(void *a)
 
 
 /************************************************************************/
-/* REG_STEP_RELATIVE                                           */
+/* REG_STEP_RELATIVE and REG_MOTORn_STEP_RELATIVE                      */
 /************************************************************************/
+/* Constant-speed rotation: |reg| is the pulse interval in us, the sign the
+ * direction, 0 stops. Values below PERIOD_LIMIT also stop (kept from earlier
+ * firmware). Above 16000 us the 16-bit pulse timer cannot go slower (it would
+ * run at 16.38 ms instead), so those are refused, like the other intervals. */
+#define STEP_RELATIVE_MAX_US 16000
+
+static bool step_relative_is_stop(int32_t reg) { return reg > -PERIOD_LIMIT && reg < PERIOD_LIMIT; }
+static bool step_relative_in_range(int32_t reg) { return reg >= -STEP_RELATIVE_MAX_US && reg <= STEP_RELATIVE_MAX_US; }
+static float step_relative_speed(int32_t reg) { return 1.0e6f / (float)(reg < 0 ? -reg : reg); }
+
+static bool step_relative(uint8_t i, int32_t reg)
+{
+	if (homing_is_active(i)) return false;   /* homing owns the motor; StopMotors cancels it */
+	if (reg && motor_driver_off(i)) return false;
+	if (!step_relative_in_range(reg)) return false;
+
+	if (step_relative_is_stop(reg))
+	{
+		motion_jog_stop(i);
+	}
+	else if (!motion_jog(i, step_relative_speed(reg), reg > 0))
+	{
+		return false;   /* would exceed the CPU budget for pulse generation */
+	}
+
+	(&app_regs.REG_MOTOR0_STEP_RELATIVE)[i] = reg;
+	return true;
+}
+
 void app_read_REG_STEP_RELATIVE(void) {}
 bool app_write_REG_STEP_RELATIVE(void *a)
 {
 	int32_t *reg = ((int32_t*)a);
-	
-	if (reg[0]) if (read_DRIVE_ENABLE_M0) return false;
-	if (reg[1]) if (read_DRIVE_ENABLE_M1) return false;
-	if (reg[2]) if (read_DRIVE_ENABLE_M2) return false;
-	if (reg[3]) if (read_DRIVE_ENABLE_M3) return false;
+	uint8_t jog_mask = 0;
+
+	/* Validate all four before changing any */
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
-		if (reg[i] != 0 && homing_is_active(i)) return false;
-	
-	app_write_REG_MOTOR0_STEP_RELATIVE(reg+0);
-	app_write_REG_MOTOR1_STEP_RELATIVE(reg+1);
-	app_write_REG_MOTOR2_STEP_RELATIVE(reg+2);
-	app_write_REG_MOTOR3_STEP_RELATIVE(reg+3);
+	{
+		if (reg[i] == 0) continue;
+		if (motor_driver_off(i) || homing_is_active(i) || !step_relative_in_range(reg[i])) return false;
+		if (!step_relative_is_stop(reg[i])) jog_mask |= (uint8_t)(1u << i);
+	}
 
-	app_regs.REG_STEP_RELATIVE[0] = reg[0];
-	app_regs.REG_STEP_RELATIVE[1] = reg[1];
-	app_regs.REG_STEP_RELATIVE[2] = reg[2];
-	app_regs.REG_STEP_RELATIVE[3] = reg[3];
-	return true;
+	/* The motors start together: admit them together. Each jog replaces what its
+	 * motor does now; a 0 only stops a jog, so those motors keep counting as they are. */
+	if (jog_mask)
+	{
+		motion_load_t load;
+		motion_load_running(&load, jog_mask);
+		for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
+			if (jog_mask & (1u << i)) motion_load_add(&load, motion_cost_permille(step_relative_speed(reg[i])));
+		if (!motion_load_fits(&load)) return false;
+	}
+
+	/* Admitted as a set, so each motor fits next to the ones before it (pending jogs
+	 * count for admission); report a refusal anyway rather than hide it. */
+	bool ok = true;
+	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
+		if (!step_relative(i, reg[i])) ok = false;
+
+	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++) app_regs.REG_STEP_RELATIVE[i] = reg[i];
+	return ok;
 }
 
-
-/************************************************************************/
-/* REG_MOTOR0_STEP_RELATIVE                                           */
-/************************************************************************/
 void app_read_REG_MOTOR0_STEP_RELATIVE(void) {}
-bool app_write_REG_MOTOR0_STEP_RELATIVE(void *a)
-{
-	int32_t reg = *((int32_t*)a);
+bool app_write_REG_MOTOR0_STEP_RELATIVE(void *a) { return step_relative(0, *((int32_t*)a)); }
 
-	if (homing_is_active(0)) return false;   /* homing owns the motor; StopMotors cancels it */
-
-	/* Constant-speed rotation: |reg| is the pulse interval in us, sign is direction, 0 stops */
-	if (reg) if (read_DRIVE_ENABLE_M0) return false;
-
-	if (reg > -PERIOD_LIMIT && reg < PERIOD_LIMIT)
-	{
-		reg = 0;
-	}
-
-	if (reg == 0)
-	{
-		motion_jog_stop(0);
-	}
-	else if (!motion_jog(0, 1.0e6f / (float)(reg < 0 ? -reg : reg), reg > 0))
-	{
-		return false;   /* would exceed the CPU budget for pulse generation */
-	}
-
-	app_regs.REG_MOTOR0_STEP_RELATIVE = *((int32_t*)a);
-	return true;
-}
-
-
-/************************************************************************/
-/* REG_MOTOR1_STEP_RELATIVE                                           */
-/************************************************************************/
 void app_read_REG_MOTOR1_STEP_RELATIVE(void) {}
-bool app_write_REG_MOTOR1_STEP_RELATIVE(void *a)
-{
-	int32_t reg = *((int32_t*)a);
+bool app_write_REG_MOTOR1_STEP_RELATIVE(void *a) { return step_relative(1, *((int32_t*)a)); }
 
-	if (homing_is_active(1)) return false;   /* homing owns the motor; StopMotors cancels it */
-
-	/* Constant-speed rotation: |reg| is the pulse interval in us, sign is direction, 0 stops */
-	if (reg) if (read_DRIVE_ENABLE_M1) return false;
-
-	if (reg > -PERIOD_LIMIT && reg < PERIOD_LIMIT)
-	{
-		reg = 0;
-	}
-
-	if (reg == 0)
-	{
-		motion_jog_stop(1);
-	}
-	else if (!motion_jog(1, 1.0e6f / (float)(reg < 0 ? -reg : reg), reg > 0))
-	{
-		return false;   /* would exceed the CPU budget for pulse generation */
-	}
-
-	app_regs.REG_MOTOR1_STEP_RELATIVE = *((int32_t*)a);
-	return true;
-}
-
-
-/************************************************************************/
-/* REG_MOTOR2_STEP_RELATIVE                                           */
-/************************************************************************/
 void app_read_REG_MOTOR2_STEP_RELATIVE(void) {}
-bool app_write_REG_MOTOR2_STEP_RELATIVE(void *a)
-{
-	int32_t reg = *((int32_t*)a);
+bool app_write_REG_MOTOR2_STEP_RELATIVE(void *a) { return step_relative(2, *((int32_t*)a)); }
 
-	if (homing_is_active(2)) return false;   /* homing owns the motor; StopMotors cancels it */
-
-	/* Constant-speed rotation: |reg| is the pulse interval in us, sign is direction, 0 stops */
-	if (reg) if (read_DRIVE_ENABLE_M2) return false;
-
-	if (reg > -PERIOD_LIMIT && reg < PERIOD_LIMIT)
-	{
-		reg = 0;
-	}
-
-	if (reg == 0)
-	{
-		motion_jog_stop(2);
-	}
-	else if (!motion_jog(2, 1.0e6f / (float)(reg < 0 ? -reg : reg), reg > 0))
-	{
-		return false;   /* would exceed the CPU budget for pulse generation */
-	}
-
-	app_regs.REG_MOTOR2_STEP_RELATIVE = *((int32_t*)a);
-	return true;
-}
-
-
-/************************************************************************/
-/* REG_MOTOR3_STEP_RELATIVE                                           */
-/************************************************************************/
 void app_read_REG_MOTOR3_STEP_RELATIVE(void) {}
-bool app_write_REG_MOTOR3_STEP_RELATIVE(void *a)
-{
-	int32_t reg = *((int32_t*)a);
-
-	if (homing_is_active(3)) return false;   /* homing owns the motor; StopMotors cancels it */
-
-	/* Constant-speed rotation: |reg| is the pulse interval in us, sign is direction, 0 stops */
-	if (reg) if (read_DRIVE_ENABLE_M3) return false;
-
-	if (reg > -PERIOD_LIMIT && reg < PERIOD_LIMIT)
-	{
-		reg = 0;
-	}
-
-	if (reg == 0)
-	{
-		motion_jog_stop(3);
-	}
-	else if (!motion_jog(3, 1.0e6f / (float)(reg < 0 ? -reg : reg), reg > 0))
-	{
-		return false;   /* would exceed the CPU budget for pulse generation */
-	}
-
-	app_regs.REG_MOTOR3_STEP_RELATIVE = *((int32_t*)a);
-	return true;
-}
+bool app_write_REG_MOTOR3_STEP_RELATIVE(void *a) { return step_relative(3, *((int32_t*)a)); }
 
 
 /************************************************************************/

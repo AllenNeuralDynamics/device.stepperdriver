@@ -439,9 +439,19 @@ void motion_load_running(motion_load_t *l, uint8_t exclude_mask)
 	l->homing = no_limits_mask != 0;   /* homing axes run with their limits suspended */
 	for (uint8_t k = 0; k < MOTION_MOTORS; k++) {
 		uint8_t bit = (uint8_t)(1u << k);
-		/* a held motor (staged profile update) usually has a move waiting for it */
-		if ((exclude_mask & bit) || !(motion[k].running || (held_mask & bit))) continue;
-		motion_load_add(l, motion[k].jog ? cost_of(motion[k].jog_v) : motion[k].cost_permille);
+		/* a held motor (staged profile update) usually has a move waiting for it, and a
+		 * jog request launches at the next planner tick: both count as moving */
+		const motion_t *mk = &motion[k];
+		if ((exclude_mask & bit) || !(mk->running || (held_mask & bit) || mk->jog_pending)) continue;
+		uint16_t cost;
+		if (mk->jog_pending) {
+			cost = cost_of(mk->jog_v);
+			/* a positioning move runs until the jog replaces it: the larger of the two */
+			if (mk->running && !mk->jog && mk->cost_permille > cost) cost = mk->cost_permille;
+		} else {
+			cost = mk->jog ? cost_of(mk->jog_v) : mk->cost_permille;
+		}
+		motion_load_add(l, cost);
 	}
 }
 
@@ -576,10 +586,17 @@ void motion_set_position(uint8_t i, int32_t p)
 	}
 }
 
+static void finish(uint8_t i);
+
 int32_t motion_request(uint8_t i, int32_t steps)
 {
 	motion_t *m = &motion[i];
 	if (steps == 0) return 0;
+	/* The last pulse has gone out (or a stop completed) but the planner has not
+	 * closed the move yet: close it now. Otherwise a same-direction request would
+	 * extend a move whose timer is already off (the steps are acknowledged and
+	 * never made), and a new launch would start from a stale position register. */
+	if (m->stopped) finish(i);
 	if (m->jog || m->jog_pending) return steps;   /* wait for the jog to end */
 
 	if (!m->running) {
