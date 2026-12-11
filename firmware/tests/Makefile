@@ -1,4 +1,4 @@
-# Host-side unit tests for the motion engine. Needs clang or gcc.
+# Host-side unit tests for the motion engine and the current limit. Needs clang or gcc.
 CC     ?= cc
 CFLAGS  = -std=c99 -O1 -g -Wall -Wextra -Wno-unused-parameter -I. -I../StepperDriver -fsanitize=address,undefined
 SRCS    = test_motion.c sim_hal.c ../StepperDriver/motion.c ../StepperDriver/homing.c
@@ -13,9 +13,13 @@ $(BUILD):
 $(BUILD)/test_motion: $(SRCS) ../StepperDriver/motion.h ../StepperDriver/homing.h motion_port.h sim_hal.h | $(BUILD)
 	$(CC) $(CFLAGS) $(SRCS) -o $@ -lm
 
-test: $(BUILD)/test_motion
+$(BUILD)/test_current_limit: test_current_limit.c ../StepperDriver/current_limit.c ../StepperDriver/current_limit.h | $(BUILD)
+	$(CC) $(CFLAGS) test_current_limit.c ../StepperDriver/current_limit.c -o $@ -lm
+
+test: $(BUILD)/test_motion $(BUILD)/test_current_limit
 	./$(BUILD)/test_motion
+	./$(BUILD)/test_current_limit
 
 clean:
-	rm -f $(BUILD)/test_motion $(BUILD)/profile.csv
+	rm -f $(BUILD)/test_motion $(BUILD)/test_current_limit $(BUILD)/profile.csv
 	-rmdir $(BUILD) 2>/dev/null

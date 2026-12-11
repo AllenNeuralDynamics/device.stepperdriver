@@ -13,6 +13,7 @@
 #define F_CPU 32000000UL
 #endif
 #include <util/delay.h>
+#include "current_limit.h"
 #include <avr/pgmspace.h>
 
 #define PERIOD_LIMIT 10      /* us between pulses; 100k pulses/s */
@@ -21,66 +22,6 @@
 /* Create pointers to functions                                         */
 /************************************************************************/
 extern AppRegs app_regs;
-
-// https://www.amci.com/industrial-automation-resources/plc-automation-tutorials/stepper-motor-drivers-rms-or-peak-current/
-
-#define MIN_RREF_VALUE 12.0
-#define MAX_RREF_VALUE 60.0
-
-#define KIFS_3_AMP_PEAK 36.0
-#define KIFS_2_AMP_PEAK 24.0
-#define KIFS_1_AMP_PEAK 11.75
-
-#define RREF_HW_OFFSET 12.0
-
-uint8_t calculate_max_current_configuration_data (uint8_t *cfg_2_and_3, float rms)
-{
-	float KFIS;
-	float IFS;
-	float RREF;
-	
-	float digi_pot_value;
-	
-	/* Calculate current peak */
-	IFS = rms * 1.414213562373095 /* sqrt(2) */;
-	
-	/* Apply boundaries */
-	if (IFS < KIFS_1_AMP_PEAK/MAX_RREF_VALUE) IFS = KIFS_1_AMP_PEAK/MAX_RREF_VALUE;
-	if (IFS > KIFS_3_AMP_PEAK/MIN_RREF_VALUE) IFS = KIFS_3_AMP_PEAK/MIN_RREF_VALUE;
-	
-	/* Find KFIS and set CFG2 and CFG3 */
-	if (IFS < 0.95)
-	{
-		KFIS = KIFS_1_AMP_PEAK;
-		*cfg_2_and_3 = 0;
-	}
-	else if (IFS < 1.95)
-	{
-		KFIS = KIFS_2_AMP_PEAK;
-		*cfg_2_and_3 = 1;
-	}
-	else
-	{
-		KFIS = KIFS_3_AMP_PEAK;		
-		*cfg_2_and_3 = 2;
-	}
-	
-	/* Calculate external resistor RREF value */
-	RREF = KFIS / IFS;
-	
-	/* Apply boundaries */
-	if (RREF < MIN_RREF_VALUE) RREF = MIN_RREF_VALUE;
-	if (RREF > MAX_RREF_VALUE) RREF = MAX_RREF_VALUE;
-	
-	/* Calculate digital word to be written to digital potentiometer */
-	digi_pot_value = (RREF - RREF_HW_OFFSET) * 5.12 - 1.6384;
-	
-	/* Apply boundaries */
-	if (digi_pot_value < 0)   digi_pot_value = 0;
-	if (digi_pot_value > 255) digi_pot_value = 255;
-	
-	return (uint8_t) digi_pot_value;
-}
 
 /************************************************************************/
 /* Globals                                                              */
@@ -703,6 +644,46 @@ bool app_write_REG_MOTOR3_MICROSTEP_RESOLUTION(void *a)
 }
 
 
+/* current_limit.c hooks */
+uint8_t current_hal_read_range(uint8_t motor)
+{
+	switch (motor)
+	{
+		case 0:  return (read_CFG2_M0 ? 1 : 0) | (read_CFG3_M0 ? 2 : 0);
+		case 1:  return (read_CFG2_M1 ? 1 : 0) | (read_CFG3_M1 ? 2 : 0);
+		case 2:  return (read_CFG2_M2 ? 1 : 0) | (read_CFG3_M2 ? 2 : 0);
+		default: return (read_CFG2_M3 ? 1 : 0) | (read_CFG3_M3 ? 2 : 0);
+	}
+}
+
+void current_hal_write_range(uint8_t motor, uint8_t range)
+{
+	switch (motor)
+	{
+		case 0:  if (range & 1) set_CFG2_M0; else clr_CFG2_M0; if (range & 2) set_CFG3_M0; else clr_CFG3_M0; break;
+		case 1:  if (range & 1) set_CFG2_M1; else clr_CFG2_M1; if (range & 2) set_CFG3_M1; else clr_CFG3_M1; break;
+		case 2:  if (range & 1) set_CFG2_M2; else clr_CFG2_M2; if (range & 2) set_CFG3_M2; else clr_CFG3_M2; break;
+		default: if (range & 1) set_CFG2_M3; else clr_CFG2_M3; if (range & 2) set_CFG3_M3; else clr_CFG3_M3; break;
+	}
+}
+
+bool current_hal_write_pot(uint8_t motor, uint8_t pot)
+{
+	switch (motor)
+	{
+		case 0:  return app_write_REG_RESERVED4(&pot);
+		case 1:  return app_write_REG_RESERVED5(&pot);
+		case 2:  return app_write_REG_RESERVED6(&pot);
+		default: return app_write_REG_RESERVED7(&pot);
+	}
+}
+
+void current_hal_disable(uint8_t motor)
+{
+	uint8_t mask = (uint8_t)(1 << motor);
+	app_write_REG_DISABLE_DRIVER(&mask);
+}
+
 /************************************************************************/
 /* REG_MOTOR0_MAXIMUM_RUN_CURRENT                                       */
 /************************************************************************/
@@ -710,16 +691,8 @@ void app_read_REG_MOTOR0_MAXIMUM_RUN_CURRENT(void) {}
 bool app_write_REG_MOTOR0_MAXIMUM_RUN_CURRENT(void *a)
 {
 	float reg = *((float*)a);
-	
-	uint8_t cfg_2_and_3;
-	uint8_t digital_pot;
-	
-	digital_pot = calculate_max_current_configuration_data (&cfg_2_and_3, reg);
-	
-	if (cfg_2_and_3 & 1) set_CFG2_M0; else clr_CFG2_M0;
-	if (cfg_2_and_3 & 2) set_CFG3_M0; else clr_CFG3_M0;	
 
-	app_write_REG_RESERVED4(&digital_pot);
+	if (!current_limit_apply(0, reg)) return false;
 
 	app_regs.REG_MOTOR0_MAXIMUM_RUN_CURRENT = reg;
 	return true;
@@ -733,16 +706,8 @@ void app_read_REG_MOTOR1_MAXIMUM_RUN_CURRENT(void) {}
 bool app_write_REG_MOTOR1_MAXIMUM_RUN_CURRENT(void *a)
 {
 	float reg = *((float*)a);
-	
-	uint8_t cfg_2_and_3;
-	uint8_t digital_pot;
-	
-	digital_pot = calculate_max_current_configuration_data (&cfg_2_and_3, reg);
-	
-	if (cfg_2_and_3 & 1) set_CFG2_M1; else clr_CFG2_M1;
-	if (cfg_2_and_3 & 2) set_CFG3_M1; else clr_CFG3_M1;	
 
-	app_write_REG_RESERVED5(&digital_pot);
+	if (!current_limit_apply(1, reg)) return false;
 
 	app_regs.REG_MOTOR1_MAXIMUM_RUN_CURRENT = reg;
 	return true;
@@ -756,16 +721,8 @@ void app_read_REG_MOTOR2_MAXIMUM_RUN_CURRENT(void) {}
 bool app_write_REG_MOTOR2_MAXIMUM_RUN_CURRENT(void *a)
 {
 	float reg = *((float*)a);
-	
-	uint8_t cfg_2_and_3;
-	uint8_t digital_pot;
-	
-	digital_pot = calculate_max_current_configuration_data (&cfg_2_and_3, reg);
-	
-	if (cfg_2_and_3 & 1) set_CFG2_M2; else clr_CFG2_M2;
-	if (cfg_2_and_3 & 2) set_CFG3_M2; else clr_CFG3_M2;	
 
-	app_write_REG_RESERVED6(&digital_pot);
+	if (!current_limit_apply(2, reg)) return false;
 
 	app_regs.REG_MOTOR2_MAXIMUM_RUN_CURRENT = reg;
 	return true;
@@ -779,16 +736,8 @@ void app_read_REG_MOTOR3_MAXIMUM_RUN_CURRENT(void) {}
 bool app_write_REG_MOTOR3_MAXIMUM_RUN_CURRENT(void *a)
 {
 	float reg = *((float*)a);
-	
-	uint8_t cfg_2_and_3;
-	uint8_t digital_pot;
-	
-	digital_pot = calculate_max_current_configuration_data (&cfg_2_and_3, reg);
-	
-	if (cfg_2_and_3 & 1) set_CFG2_M3; else clr_CFG2_M3;
-	if (cfg_2_and_3 & 2) set_CFG3_M3; else clr_CFG3_M3;	
 
-	app_write_REG_RESERVED7(&digital_pot);
+	if (!current_limit_apply(3, reg)) return false;
 
 	app_regs.REG_MOTOR3_MAXIMUM_RUN_CURRENT = reg;
 	return true;
@@ -2206,7 +2155,7 @@ bool app_write_REG_RESERVED4(void *a)
 	
 	bool ok = i2c0_wReg(&digi_pot_M0_M1);
 
-	app_regs.REG_RESERVED4 = reg;
+	if (ok) app_regs.REG_RESERVED4 = reg;
 	return ok;
 }
 
@@ -2224,7 +2173,7 @@ bool app_write_REG_RESERVED5(void *a)
 	
 	bool ok = i2c0_wReg(&digi_pot_M0_M1);
 
-	app_regs.REG_RESERVED5 = reg;
+	if (ok) app_regs.REG_RESERVED5 = reg;
 	return ok;
 }
 
@@ -2242,7 +2191,7 @@ bool app_write_REG_RESERVED6(void *a)
 	
 	bool ok = i2c0_wReg(&digi_pot_M2_M3);
 
-	app_regs.REG_RESERVED6 = reg;
+	if (ok) app_regs.REG_RESERVED6 = reg;
 	return ok;
 }
 
@@ -2260,7 +2209,7 @@ bool app_write_REG_RESERVED7(void *a)
 	
 	bool ok = i2c0_wReg(&digi_pot_M2_M3);
 
-	app_regs.REG_RESERVED7 = reg;
+	if (ok) app_regs.REG_RESERVED7 = reg;
 	return ok;
 }
 
