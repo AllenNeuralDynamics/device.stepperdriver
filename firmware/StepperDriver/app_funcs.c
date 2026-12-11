@@ -1940,22 +1940,34 @@ bool app_write_REG_STEP_RELATIVE(void *a)
 		if (!step_relative_is_stop(reg[i])) jog_mask |= (uint8_t)(1u << i);
 	}
 
-	/* The motors start together: admit them together. Each jog replaces what its
-	 * motor does now; a 0 only stops a jog, so those motors keep counting as they are. */
+	/* The motors start together: admit them together, once. Each jog replaces what
+	 * its motor does now; a 0 only stops a jog, so those motors keep counting as they
+	 * are. Checking each motor again (motion_jog_us) cost ~700 cycles a motor, and with
+	 * four fast jogs running that pushed this write's slot past its deadline. */
+	uint16_t cost[MOTORS_QUANTITY];
 	if (jog_mask)
 	{
 		motion_load_t load;
 		motion_load_running(&load, jog_mask);
 		for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
-			if (jog_mask & (1u << i)) motion_load_add(&load, motion_cost_us(step_relative_us(reg[i])));
+		{
+			if (!(jog_mask & (1u << i))) continue;
+			cost[i] = motion_cost_us(step_relative_us(reg[i]));
+			motion_load_add(&load, motion_jog_set_cost(i, cost[i]));
+		}
 		if (!motion_load_fits(&load)) return false;
 	}
 
-	/* Admitted as a set, so each motor fits next to the ones before it (pending jogs
-	 * count for admission); report a refusal anyway rather than hide it. */
 	bool ok = true;
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
-		if (!step_relative(i, reg[i])) ok = false;
+	{
+		if (jog_mask & (1u << i))
+		{
+			motion_jog_us_admitted(i, step_relative_us(reg[i]), cost[i], reg[i] > 0);
+			(&app_regs.REG_MOTOR0_STEP_RELATIVE)[i] = reg[i];
+		}
+		else if (!step_relative(i, reg[i])) ok = false;
+	}
 
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++) app_regs.REG_STEP_RELATIVE[i] = reg[i];
 	return ok;

@@ -111,7 +111,18 @@ static void jog_scenario(uint8_t n, uint16_t us)
 		t0 = now(); motion_tick_1ms(); c = (uint16_t)(now() - t0 - overhead);
 		if (c > c_steady) c_steady = c;
 	}
-	for (uint8_t i = 0; i < n; i++) motion_jog_us(i, us, false);
+	/* the reversal as StepRelative sends it: the set admitted once, then started unchecked */
+	t0 = now();
+	{
+		motion_load_t l;
+		uint16_t cost[MOTION_MOTORS];
+		uint8_t mask = (uint8_t)((1u << n) - 1);
+		motion_load_running(&l, mask);
+		for (uint8_t i = 0; i < n; i++) { cost[i] = motion_cost_us(us); motion_load_add(&l, motion_jog_set_cost(i, cost[i])); }
+		if (motion_load_fits(&l))
+			for (uint8_t i = 0; i < n; i++) motion_jog_us_admitted(i, us, cost[i], false);
+	}
+	uint16_t c_set = (uint16_t)(now() - t0 - overhead);
 	emulate_pulses_1ms();
 	t0 = now(); motion_tick_1ms(); c_rev_req = (uint16_t)(now() - t0 - overhead);
 	for (uint8_t k = 0; k < 4; k++) {
@@ -120,6 +131,7 @@ static void jog_scenario(uint8_t n, uint16_t us)
 		if (c > c_rev_launch) c_rev_launch = c;
 	}
 	puts0("jog "); putu(n, 1); puts0(" x "); putu(us, 3); puts0(" us | request "); putu(c_req, 5);
+	puts0(" cyc, as a set "); putu(c_set, 5);
 	puts0(" cyc, launch tick "); putu(c_launch, 5); puts0(" cyc ="); put_us(c_launch);
 	puts0(" us, steady "); putu(c_steady, 5); puts0(", reversal: stop tick "); putu(c_rev_req, 5);
 	puts0(", relaunch tick max "); putu(c_rev_launch, 5); puts0(" cyc ="); put_us(c_rev_launch); puts0(" us\n");

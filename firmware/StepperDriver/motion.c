@@ -547,15 +547,20 @@ void motion_request_stop(uint8_t i)
 	m->running = 0;
 }
 
-static bool jog_request(uint8_t i, float v, uint16_t per, uint16_t cost, bool positive)
+static void jog_set(uint8_t i, float v, uint16_t per, uint16_t cost, bool positive)
 {
 	motion_t *m = &motion[i];
-	if (!fits_with(i, cost)) return false;
 	m->jog_v = v;
 	m->jog_per = per;
 	m->jog_cost = cost;
 	m->jog_dir_positive = positive;
 	m->jog_pending = 1;
+}
+
+static bool jog_request(uint8_t i, float v, uint16_t per, uint16_t cost, bool positive)
+{
+	if (!fits_with(i, cost)) return false;
+	jog_set(i, v, per, cost, positive);
 	return true;
 }
 
@@ -569,10 +574,22 @@ bool motion_jog_us(uint8_t i, uint16_t us, bool positive)
 {
 	if (us == 0) us = 1;
 	/* 4 timer ticks per us: the period is exact without a float divide */
-	uint32_t per = (uint32_t)us * (MOTION_F_TICK_HZ / 1000000UL);
-	if (per < MOTION_MIN_PERIOD_TICKS) per = MOTION_MIN_PERIOD_TICKS;
-	if (per > MOTION_MAX_PERIOD_TICKS) per = MOTION_MAX_PERIOD_TICKS;
-	return jog_request(i, speed_of_us(us), (uint16_t)per, cost_of_us(us), positive);
+	return jog_request(i, speed_of_us(us), period_of_us(us), cost_of_us(us), positive);
+}
+
+/* Like motion_load_running() counts a pending jog: a positioning move it replaces
+ * runs until the tick stops it, so the larger of the two costs. */
+uint16_t motion_jog_set_cost(uint8_t i, uint16_t cost)
+{
+	const motion_t *m = &motion[i];
+	if (m->running && !m->jog && m->cost_permille > cost) return m->cost_permille;
+	return cost;
+}
+
+void motion_jog_us_admitted(uint8_t i, uint16_t us, uint16_t cost, bool positive)
+{
+	if (us == 0) us = 1;
+	jog_set(i, speed_of_us(us), period_of_us(us), cost, positive);
 }
 
 void motion_jog_stop(uint8_t i)

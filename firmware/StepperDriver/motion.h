@@ -209,6 +209,12 @@ bool motion_jog(uint8_t i, float v, bool positive);
 /* The same with the speed as microseconds between pulses: integer and table
  * arithmetic only, cheap enough for a register handler running four of them. */
 bool motion_jog_us(uint8_t i, uint16_t us, bool positive);
+/* Several jogs admitted together (StepRelative): add each motor's
+ * motion_jog_set_cost() to a motion_load_running(&l, mask) and check
+ * motion_load_fits() once, then start each with motion_jog_us_admitted(),
+ * which does not check again. `cost` is motion_cost_us(us). */
+uint16_t motion_jog_set_cost(uint8_t i, uint16_t cost);
+void motion_jog_us_admitted(uint8_t i, uint16_t us, uint16_t cost, bool positive);
 void motion_jog_stop(uint8_t i);
 bool motion_is_jogging(uint8_t i);
 

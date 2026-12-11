@@ -832,11 +832,52 @@ static void test_staged_profile(void)
 	CHECK(ms > 0 && sim[0].hw_position == 20000 && pos[0] == 20000, "move with a staged change landed at %d", sim[0].hw_position);
 }
 
+/* StepRelative admits a set of jogs once, then starts each unchecked: the result
+ * must be the jog motion_jog_us() would have set up, and a positioning move being
+ * replaced counts at the larger of the two costs, as motion_load_running() does. */
+static void test_jog_set_admitted(void)
+{
+	printf("jog sets admitted once (StepRelative)\n");
+	const uint16_t us[] = {29, 100, 16000, 10};
+	for (size_t c = 0; c < sizeof us / sizeof us[0]; c++) {
+		reset_all();
+		CHECK(motion_jog_us(0, us[c], true), "%u us jog admitted", us[c]);
+		float v = motion[0].jog_v; uint16_t per = motion[0].jog_per, cost = motion[0].jog_cost;
+		reset_all();
+		motion_jog_us_admitted(0, us[c], motion_cost_us(us[c]), true);
+		CHECK(motion[0].jog_pending && motion[0].jog_dir_positive, "%u us: pending, positive", us[c]);
+		CHECK(motion[0].jog_v == v && motion[0].jog_per == per && motion[0].jog_cost == cost,
+		      "%u us: v %g/%g per %u/%u cost %u/%u", us[c], motion[0].jog_v, v, motion[0].jog_per, per, motion[0].jog_cost, cost);
+	}
+	/* four at 29 us reversed through the admitted path, as the bench reversal does */
+	reset_all();
+	motion_load_t l;
+	uint16_t c29 = motion_cost_us(29);
+	motion_load_running(&l, 0xF);
+	for (uint8_t i = 0; i < 4; i++) motion_load_add(&l, motion_jog_set_cost(i, c29));
+	CHECK(motion_load_fits(&l), "four 29 us jogs fit");
+	for (uint8_t i = 0; i < 4; i++) motion_jog_us_admitted(i, 29, c29, true);
+	sim_run_ms(20);
+	for (uint8_t i = 0; i < 4; i++) motion_jog_us_admitted(i, 29, c29, false);
+	sim_run_ms(20);
+	for (uint8_t i = 0; i < 4; i++)
+		CHECK(sim[i].running && !sim[i].dir_positive && pos[i] == sim[i].hw_position, "motor %u reversed, pos %d hw %d", i, pos[i], sim[i].hw_position);
+	/* a fast positioning move replaced by a slow jog counts at the move's cost */
+	reset_all();
+	motion_set_profile_us(0, 12, 2000, 2000000);
+	motion_request(0, 100000);
+	sim_run_ms(50);
+	CHECK(motion_jog_set_cost(0, motion_cost_us(1000)) == motion[0].cost_permille, "set cost %u, move cost %u",
+	      motion_jog_set_cost(0, motion_cost_us(1000)), motion[0].cost_permille);
+	CHECK(motion_jog_set_cost(1, 7) == 7, "idle motor: the jog's own cost");
+}
+
 int main(void)
 {
 	test_fast_helpers();
 	test_staged_profile();
 	test_jog();
+	test_jog_set_admitted();
 	test_pending_jog_admission();
 	test_request_after_last_pulse();
 	test_exact_counts();
