@@ -95,6 +95,37 @@ static void scenario(uint8_t n, uint16_t interval_us, uint16_t start_us, uint32_
 	puts0("   tick idle  : "); putu(idle_max, 5); puts0(" cyc\n");
 }
 
+/* jogs: the planner tick that launches N jogs, the steady tick, and a reversal */
+static void jog_scenario(uint8_t n, uint16_t us)
+{
+	uint16_t t0, c, c_launch, c_steady = 0, c_rev_req, c_rev_launch = 0;
+	for (uint8_t i = 0; i < MOTION_MOTORS; i++) { pos[i] = 0; acc[i] = 0; hw_running[i] = 0; }
+	motion_init(pos);
+	for (uint8_t i = 0; i < n; i++) motion_set_profile_us(i, 100, 2000, 500000);
+	t0 = now();
+	for (uint8_t i = 0; i < n; i++) motion_jog_us(i, us, true);
+	uint16_t c_req = (uint16_t)(now() - t0 - overhead);
+	t0 = now(); motion_tick_1ms(); c_launch = (uint16_t)(now() - t0 - overhead);
+	for (uint8_t k = 0; k < 5; k++) {
+		emulate_pulses_1ms();
+		t0 = now(); motion_tick_1ms(); c = (uint16_t)(now() - t0 - overhead);
+		if (c > c_steady) c_steady = c;
+	}
+	for (uint8_t i = 0; i < n; i++) motion_jog_us(i, us, false);
+	emulate_pulses_1ms();
+	t0 = now(); motion_tick_1ms(); c_rev_req = (uint16_t)(now() - t0 - overhead);
+	for (uint8_t k = 0; k < 4; k++) {
+		emulate_pulses_1ms();
+		t0 = now(); motion_tick_1ms(); c = (uint16_t)(now() - t0 - overhead);
+		if (c > c_rev_launch) c_rev_launch = c;
+	}
+	puts0("jog "); putu(n, 1); puts0(" x "); putu(us, 3); puts0(" us | request "); putu(c_req, 5);
+	puts0(" cyc, launch tick "); putu(c_launch, 5); puts0(" cyc ="); put_us(c_launch);
+	puts0(" us, steady "); putu(c_steady, 5); puts0(", reversal: stop tick "); putu(c_rev_req, 5);
+	puts0(", relaunch tick max "); putu(c_rev_launch, 5); puts0(" cyc ="); put_us(c_rev_launch); puts0(" us\n");
+	for (uint8_t i = 0; i < MOTION_MOTORS; i++) hw_running[i] = 0;
+}
+
 int main(void)
 {
 	UCSR0B = (1 << TXEN0);
@@ -164,6 +195,9 @@ int main(void)
 	scenario(4, 50, 2000, 500000, 8000);
 	scenario(4, 50, 2000, 500000, 800);
 	scenario(2, 10, 2000, 2000000, 8000);
+	jog_scenario(1, 29);
+	jog_scenario(4, 29);
+	jog_scenario(4, 100);
 	puts0("done\n");
 	cli();
 	sleep_enable();

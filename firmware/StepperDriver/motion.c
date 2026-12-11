@@ -189,7 +189,7 @@ void motion_init(int32_t *pos)
 		m->remaining = 0; m->stop_req = 0; m->stopped = 0;
 		m->running = 0; m->dir_positive = 1; m->decel = 0;
 		m->total = 0; m->start_pos = 0;
-		m->jog = 0; m->jog_pending = 0; m->jog_dir_positive = 1; m->jog_v = 0.0f; m->jog_cost = 0;
+		m->jog = 0; m->jog_pending = 0; m->jog_dir_positive = 1; m->jog_v = 0.0f; m->jog_cost = 0; m->jog_per = MOTION_MAX_PERIOD_TICKS;
 		m->a = 0.0f;   /* forces a full profile update */
 		motion_set_profile_us(i, 250, 2000, motion_legacy_accel(250, 2000, 10));
 	}
@@ -531,7 +531,7 @@ static void launch(uint8_t i, uint32_t pulses, bool positive, bool jog)
 	m->stop_req = 0;
 	m->sd = m->sd0;
 	m->sd_step = m->step0;
-	m->period_ticks = jog ? period_from_speed(m->v) : m->per_v0;
+	m->period_ticks = jog ? m->jog_per : m->per_v0;
 	MOTION_ATOMIC() { m->remaining = pulses; }
 	m->running = 1;
 	motion_hal_start(i, m->period_ticks, positive);
@@ -547,11 +547,12 @@ void motion_request_stop(uint8_t i)
 	m->running = 0;
 }
 
-static bool jog_request(uint8_t i, float v, uint16_t cost, bool positive)
+static bool jog_request(uint8_t i, float v, uint16_t per, uint16_t cost, bool positive)
 {
 	motion_t *m = &motion[i];
 	if (!fits_with(i, cost)) return false;
 	m->jog_v = v;
+	m->jog_per = per;
 	m->jog_cost = cost;
 	m->jog_dir_positive = positive;
 	m->jog_pending = 1;
@@ -561,13 +562,17 @@ static bool jog_request(uint8_t i, float v, uint16_t cost, bool positive)
 bool motion_jog(uint8_t i, float v, bool positive)
 {
 	if (v < 1.0f) v = 1.0f;
-	return jog_request(i, v, cost_of(v), positive);
+	return jog_request(i, v, period_from_speed(v), cost_of(v), positive);
 }
 
 bool motion_jog_us(uint8_t i, uint16_t us, bool positive)
 {
 	if (us == 0) us = 1;
-	return jog_request(i, speed_of_us(us), cost_of_us(us), positive);
+	/* 4 timer ticks per us: the period is exact without a float divide */
+	uint32_t per = (uint32_t)us * (MOTION_F_TICK_HZ / 1000000UL);
+	if (per < MOTION_MIN_PERIOD_TICKS) per = MOTION_MIN_PERIOD_TICKS;
+	if (per > MOTION_MAX_PERIOD_TICKS) per = MOTION_MAX_PERIOD_TICKS;
+	return jog_request(i, speed_of_us(us), (uint16_t)per, cost_of_us(us), positive);
 }
 
 void motion_jog_stop(uint8_t i)
@@ -709,10 +714,10 @@ void motion_tick_1ms(void)
 		 * cruise. Ramping motors pay for the arithmetic below; see motion.h. */
 		uint16_t per = m->period_ticks;
 		if (m->jog) {
-			if (m->cruising && m->v == m->jog_v) continue;   /* jog speed unchanged */
+			if (m->cruising && m->period_ticks == m->jog_per) continue;   /* jog speed unchanged */
 			m->v = m->jog_v;
 			m->cruising = 1;
-			per = period_from_speed(m->v);                   /* once per speed change */
+			per = m->jog_per;                                /* computed with the request */
 		} else if (m->cruising) {
 			if (r > m->cruise_trigger) continue;              /* trigger precomputed per profile */
 			m->cruising = 0;

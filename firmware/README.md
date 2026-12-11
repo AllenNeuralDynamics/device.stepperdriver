@@ -89,7 +89,12 @@ use the same engine. Things worth knowing:
   limit with events, the tightest slot ends at least 140 µs before its deadline; with
   profile writes during the moves too, at least 84 µs (two motors at 10 µs; the step
   interrupts then take half the CPU); with axes homing over and over next to motors at the
-  fastest speed admitted, at least 67 µs. The model and its constants are in `StepperDriver/motion.h`; slot timing is
+  fastest speed admitted, at least 67 µs. Jogs (`StepRelative`) once converted their
+  speed to a timer period with two float divides when they launched, about 75 µs per
+  motor in that tick: four jogs started together at 29 µs left 4 µs of margin on the
+  board, and reversing them overran the slot. The period now comes with the request,
+  and launching four jogs costs about 105 µs in simavr, like starting four moves (not
+  yet re-measured on the board). The model and its constants are in `StepperDriver/motion.h`; slot timing is
   measured on the board with `tests/hw/10_planner_timing.py` (needs a
   `-DMOTION_PROFILE_1MS` build) and planner cycles in simavr with `tests/cycles/run.sh`.
 - Encoder and AccumulatedSteps events are sent in the core's slots that do not run the

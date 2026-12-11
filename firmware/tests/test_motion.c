@@ -370,6 +370,14 @@ static void test_pending_jog_admission(void)
 	      "motion_jog_us(20): cost %u, speed %.1f", motion[0].jog_cost, (double)motion[0].jog_v);
 	CHECK(!motion_jog_us(3, 20, true), "4th jog at 20 us refused before any has launched");
 	CHECK(!motion_jog(3, 50000.0f, true), "same with motion_jog");
+	/* the jog's timer period comes with the request (the planner does no float divide) */
+	CHECK(motion[0].jog_per == 80, "motion_jog_us(20): period %u ticks", motion[0].jog_per);
+	sim_run_ms(2);
+	CHECK(motion[0].period_ticks == 80 && motion[2].period_ticks == 80,
+	      "jogs launched at the requested period: %u, %u", motion[0].period_ticks, motion[2].period_ticks);
+	CHECK(motion_jog_us(0, 40, true), "jog speed change admitted");
+	sim_run_ms(2);
+	CHECK(motion[0].period_ticks == 160, "speed change applied: period %u", motion[0].period_ticks);
 	/* a jog waiting to replace a positioning move counts at the larger of the two */
 	reset_all();
 	motion_set_profile_us(0, 10, 2000, 2000000);   /* cost 260 */

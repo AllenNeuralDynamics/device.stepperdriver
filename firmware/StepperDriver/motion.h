@@ -115,6 +115,7 @@ typedef struct {
 	/* --- jog (constant speed, ImmediateSteps registers; flags above) --- */
 	float    jog_v;                  /* requested jog speed, pulses/s */
 	uint16_t jog_cost;               /* step interrupt cost of jog_v (permille), set with it */
+	uint16_t jog_per;                /* timer period of jog_v, set with it: the planner does no float maths for jogs */
 } motion_t;
 
 extern motion_t motion[MOTION_MOTORS];
