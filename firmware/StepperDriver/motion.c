@@ -189,7 +189,7 @@ void motion_init(int32_t *pos)
 		m->remaining = 0; m->stop_req = 0; m->stopped = 0;
 		m->running = 0; m->dir_positive = 1; m->decel = 0;
 		m->total = 0; m->start_pos = 0;
-		m->jog = 0; m->jog_pending = 0; m->jog_dir_positive = 1; m->jog_v = 0.0f;
+		m->jog = 0; m->jog_pending = 0; m->jog_dir_positive = 1; m->jog_v = 0.0f; m->jog_cost = 0; m->jog_per = MOTION_MAX_PERIOD_TICKS;
 		m->a = 0.0f;   /* forces a full profile update */
 		motion_set_profile_us(i, 250, 2000, motion_legacy_accel(250, 2000, 10));
 	}
@@ -439,9 +439,19 @@ void motion_load_running(motion_load_t *l, uint8_t exclude_mask)
 	l->homing = no_limits_mask != 0;   /* homing axes run with their limits suspended */
 	for (uint8_t k = 0; k < MOTION_MOTORS; k++) {
 		uint8_t bit = (uint8_t)(1u << k);
-		/* a held motor (staged profile update) usually has a move waiting for it */
-		if ((exclude_mask & bit) || !(motion[k].running || (held_mask & bit))) continue;
-		motion_load_add(l, motion[k].jog ? cost_of(motion[k].jog_v) : motion[k].cost_permille);
+		/* a held motor (staged profile update) usually has a move waiting for it, and a
+		 * jog request launches at the next planner tick: both count as moving */
+		const motion_t *mk = &motion[k];
+		if ((exclude_mask & bit) || !(mk->running || (held_mask & bit) || mk->jog_pending)) continue;
+		uint16_t cost;
+		if (mk->jog_pending) {
+			cost = mk->jog_cost;
+			/* a positioning move runs until the jog replaces it: the larger of the two */
+			if (mk->running && !mk->jog && mk->cost_permille > cost) cost = mk->cost_permille;
+		} else {
+			cost = mk->jog ? mk->jog_cost : mk->cost_permille;
+		}
+		motion_load_add(l, cost);
 	}
 }
 
@@ -521,7 +531,7 @@ static void launch(uint8_t i, uint32_t pulses, bool positive, bool jog)
 	m->stop_req = 0;
 	m->sd = m->sd0;
 	m->sd_step = m->step0;
-	m->period_ticks = jog ? period_from_speed(m->v) : m->per_v0;
+	m->period_ticks = jog ? m->jog_per : m->per_v0;
 	MOTION_ATOMIC() { m->remaining = pulses; }
 	m->running = 1;
 	motion_hal_start(i, m->period_ticks, positive);
@@ -537,15 +547,49 @@ void motion_request_stop(uint8_t i)
 	m->running = 0;
 }
 
-bool motion_jog(uint8_t i, float v, bool positive)
+static void jog_set(uint8_t i, float v, uint16_t per, uint16_t cost, bool positive)
 {
 	motion_t *m = &motion[i];
-	if (v < 1.0f) v = 1.0f;
-	if (!fits_with(i, cost_of(v))) return false;
 	m->jog_v = v;
+	m->jog_per = per;
+	m->jog_cost = cost;
 	m->jog_dir_positive = positive;
 	m->jog_pending = 1;
+}
+
+static bool jog_request(uint8_t i, float v, uint16_t per, uint16_t cost, bool positive)
+{
+	if (!fits_with(i, cost)) return false;
+	jog_set(i, v, per, cost, positive);
 	return true;
+}
+
+bool motion_jog(uint8_t i, float v, bool positive)
+{
+	if (v < 1.0f) v = 1.0f;
+	return jog_request(i, v, period_from_speed(v), cost_of(v), positive);
+}
+
+bool motion_jog_us(uint8_t i, uint16_t us, bool positive)
+{
+	if (us == 0) us = 1;
+	/* 4 timer ticks per us: the period is exact without a float divide */
+	return jog_request(i, speed_of_us(us), period_of_us(us), cost_of_us(us), positive);
+}
+
+/* Like motion_load_running() counts a pending jog: a positioning move it replaces
+ * runs until the tick stops it, so the larger of the two costs. */
+uint16_t motion_jog_set_cost(uint8_t i, uint16_t cost)
+{
+	const motion_t *m = &motion[i];
+	if (m->running && !m->jog && m->cost_permille > cost) return m->cost_permille;
+	return cost;
+}
+
+void motion_jog_us_admitted(uint8_t i, uint16_t us, uint16_t cost, bool positive)
+{
+	if (us == 0) us = 1;
+	jog_set(i, speed_of_us(us), period_of_us(us), cost, positive);
 }
 
 void motion_jog_stop(uint8_t i)
@@ -576,10 +620,17 @@ void motion_set_position(uint8_t i, int32_t p)
 	}
 }
 
+static void finish(uint8_t i);
+
 int32_t motion_request(uint8_t i, int32_t steps)
 {
 	motion_t *m = &motion[i];
 	if (steps == 0) return 0;
+	/* The last pulse has gone out (or a stop completed) but the planner has not
+	 * closed the move yet: close it now. Otherwise a same-direction request would
+	 * extend a move whose timer is already off (the steps are acknowledged and
+	 * never made), and a new launch would start from a stale position register. */
+	if (m->stopped) finish(i);
 	if (m->jog || m->jog_pending) return steps;   /* wait for the jog to end */
 
 	if (!m->running) {
@@ -680,10 +731,10 @@ void motion_tick_1ms(void)
 		 * cruise. Ramping motors pay for the arithmetic below; see motion.h. */
 		uint16_t per = m->period_ticks;
 		if (m->jog) {
-			if (m->cruising && m->v == m->jog_v) continue;   /* jog speed unchanged */
+			if (m->cruising && m->period_ticks == m->jog_per) continue;   /* jog speed unchanged */
 			m->v = m->jog_v;
 			m->cruising = 1;
-			per = period_from_speed(m->v);                   /* once per speed change */
+			per = m->jog_per;                                /* computed with the request */
 		} else if (m->cruising) {
 			if (r > m->cruise_trigger) continue;              /* trigger precomputed per profile */
 			m->cruising = 0;

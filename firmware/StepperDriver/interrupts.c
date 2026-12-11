@@ -6,11 +6,13 @@
 
 #include "stepper_control.h"
 #include "homing.h"
+#include "interlock.h"
 
 /************************************************************************/
 /* Declare application registers                                        */
 /************************************************************************/
 extern AppRegs app_regs;
+extern uint8_t motors_enabled_mask;   /* app_funcs.c: drivers the host has enabled */
 
 /************************************************************************/
 /* Interrupts from Timers                                               */
@@ -35,7 +37,7 @@ uint8_t inputs_previous_read = 0;
 /* InputNOpMode stops leave a homing motor alone: homing watches its own edges */
 static void stop_unless_homing(uint8_t motor)
 {
-	if (!homing_is_active(motor)) if_moving_stop_rotation(motor);
+	if (!homing_is_active(motor) && motor_is_moving(motor)) axis_cancel(motor);
 }
 
 /************************************************************************/ 
@@ -221,7 +223,8 @@ ISR(PORTC_INT1_vect, ISR_NAKED)
 	uint8_t prev_reg = app_regs.REG_MOTOR_RAISED_ERROR;	
 	
 	clr_DRIVE_ENABLE_M0;
-	if_moving_stop_rotation(0);   /* reported by the 1 ms callback */
+	motors_enabled_mask &= (uint8_t)~B_MOTOR0;   /* a faulted driver is not switched back on (interlock recovery) */
+	axis_cancel(0);   /* reported by the 1 ms callback */
 	homing_lost(B_MOTOR0);
 	clr_LED_M0;
 		
@@ -246,7 +249,8 @@ ISR(PORTD_INT1_vect, ISR_NAKED)
 	uint8_t prev_reg = app_regs.REG_MOTOR_RAISED_ERROR;
 	
 	clr_DRIVE_ENABLE_M1;
-	if_moving_stop_rotation(1);   /* reported by the 1 ms callback */
+	motors_enabled_mask &= (uint8_t)~B_MOTOR1;   /* a faulted driver is not switched back on (interlock recovery) */
+	axis_cancel(1);   /* reported by the 1 ms callback */
 	homing_lost(B_MOTOR1);
 	clr_LED_M1;
 		
@@ -271,7 +275,8 @@ ISR(PORTE_INT1_vect, ISR_NAKED)
 	uint8_t prev_reg = app_regs.REG_MOTOR_RAISED_ERROR;
 	
 	clr_DRIVE_ENABLE_M2;
-	if_moving_stop_rotation(2);   /* reported by the 1 ms callback */
+	motors_enabled_mask &= (uint8_t)~B_MOTOR2;   /* a faulted driver is not switched back on (interlock recovery) */
+	axis_cancel(2);   /* reported by the 1 ms callback */
 	homing_lost(B_MOTOR2);
 	clr_LED_M2;
 	
@@ -296,7 +301,8 @@ ISR(PORTJ_INT1_vect, ISR_NAKED)
 	uint8_t prev_reg = app_regs.REG_MOTOR_RAISED_ERROR;
 		
 	clr_DRIVE_ENABLE_M3;
-	if_moving_stop_rotation(3);   /* reported by the 1 ms callback */
+	motors_enabled_mask &= (uint8_t)~B_MOTOR3;   /* a faulted driver is not switched back on (interlock recovery) */
+	axis_cancel(3);   /* reported by the 1 ms callback */
 	homing_lost(B_MOTOR3);
 	clr_LED_M3;
 		
@@ -311,14 +317,69 @@ ISR(PORTJ_INT1_vect, ISR_NAKED)
 }
 
 /************************************************************************/ 
-/* EMERGENCY                                                            */
+/* EMERGENCY (interlock, see interlock.h)                               */
 /************************************************************************/
-extern uint8_t motors_enabled_mask;
-
+/* 0: the debounce has completed and the drivers may be on. Otherwise the
+ * drivers are off and this counts 10 ms steps of uninterrupted permission. */
 uint8_t enable_counter = 1;
 
-void enable_motors (void)
+bool interlock_permits(void)
 {
+	if (app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_CLOSED)
+		return read_EMERGENCY ? false : true;    /* connector closed */
+	return read_EMERGENCY ? true : false;        /* connector open */
+}
+
+bool interlock_ready(void)
+{
+	return enable_counter == 0 && interlock_permits();
+}
+
+static bool any_driver_on(void)
+{
+	/* DRIVE_ENABLE is active low: a pin that reads low is a driver switched on */
+	return !read_DRIVE_ENABLE_M0 || !read_DRIVE_ENABLE_M1 || !read_DRIVE_ENABLE_M2 || !read_DRIVE_ENABLE_M3;
+}
+
+/* All drivers off, all motion dropped, homing lost. Safe to call again. */
+static void interlock_trip(void)
+{
+	bool was_ready = (enable_counter == 0);
+	enable_counter = 1;
+
+	/* Stops are reported by the 1 ms callback */
+	axis_cancel(0);
+	axis_cancel(1);
+	axis_cancel(2);
+	axis_cancel(3);
+	homing_lost(B_MOTOR0 | B_MOTOR1 | B_MOTOR2 | B_MOTOR3);
+
+	clr_DRIVE_ENABLE_M0; clr_LED_M0;
+	clr_DRIVE_ENABLE_M1; clr_LED_M1;
+	clr_DRIVE_ENABLE_M2; clr_LED_M2;
+	clr_DRIVE_ENABLE_M3; clr_LED_M3;
+
+	if (was_ready)
+	{
+		app_regs.REG_DEVICE_STATE = GM_DEVICE_STATE_MODE_DISABLED;
+		core_func_send_event(ADD_REG_DEVICE_STATE, true);
+	}
+}
+
+void interlock_check(void)
+{
+	if (interlock_permits()) return;
+	if (enable_counter == 0 || any_driver_on()) interlock_trip();
+	enable_counter = 1;   /* restart the re-enable debounce */
+}
+
+/* The debounce has completed: switch the enabled drivers back on, except those
+ * with a latched fault. */
+static void enable_motors(void)
+{
+	app_read_REG_MOTOR_RAISED_ERROR();   /* sample the fault lines as well */
+	motors_enabled_mask &= (uint8_t)~app_regs.REG_MOTOR_RAISED_ERROR;
+
 	if (motors_enabled_mask & B_MOTOR0) set_DRIVE_ENABLE_M0;
 	if (motors_enabled_mask & B_MOTOR1) set_DRIVE_ENABLE_M1;
 	if (motors_enabled_mask & B_MOTOR2) set_DRIVE_ENABLE_M2;
@@ -328,71 +389,26 @@ void enable_motors (void)
 	core_func_send_event(ADD_REG_DEVICE_STATE, true);
 }
 
-ISR(PORTQ_INT1_vect, ISR_NAKED)
+void interlock_tick(bool ten_ms)
 {
-	if (read_EMERGENCY)	
+	if (!interlock_permits())
 	{
-		/* Connector is open */
-		
-		if (app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_OPEN)
+		interlock_check();
+		return;
+	}
+	if (enable_counter && ten_ms)
+	{
+		if (++enable_counter > ENABLE_DEVICE_DEBOUNCE_TICKS)
 		{
-			/* Enable the previous enabled motors */
-		}
-		else
-		{
-			if (enable_counter == 0)
-			{
-				enable_counter = 1;
-				
-				/* Stops are reported by the 1 ms callback */
-				if_moving_stop_rotation(0);
-				if_moving_stop_rotation(1);
-				if_moving_stop_rotation(2);
-				if_moving_stop_rotation(3);
-				homing_lost(B_MOTOR0 | B_MOTOR1 | B_MOTOR2 | B_MOTOR3);
-				
-				clr_DRIVE_ENABLE_M0; clr_LED_M0;
-				clr_DRIVE_ENABLE_M1; clr_LED_M1;
-				clr_DRIVE_ENABLE_M2; clr_LED_M2;
-				clr_DRIVE_ENABLE_M3; clr_LED_M3;
-				
-				app_regs.REG_DEVICE_STATE = GM_DEVICE_STATE_MODE_DISABLED;
-				core_func_send_event(ADD_REG_DEVICE_STATE, true);
-			}
+			enable_counter = 0;
+			enable_motors();
 		}
 	}
-	else	
-	{		
-		/* Connector is close */
-		
-		if (app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_CLOSED)
-		{
-			/* Enable the previous enabled motors */
-		}
-		else
-		{
-			if (enable_counter == 0)
-			{
-				enable_counter = 1;
-				
-				/* Stops are reported by the 1 ms callback */
-				if_moving_stop_rotation(0);
-				if_moving_stop_rotation(1);
-				if_moving_stop_rotation(2);
-				if_moving_stop_rotation(3);
-				homing_lost(B_MOTOR0 | B_MOTOR1 | B_MOTOR2 | B_MOTOR3);
-				
-				clr_DRIVE_ENABLE_M0; clr_LED_M0;
-				clr_DRIVE_ENABLE_M1; clr_LED_M1;
-				clr_DRIVE_ENABLE_M2; clr_LED_M2;
-				clr_DRIVE_ENABLE_M3; clr_LED_M3;
-				
-				app_regs.REG_DEVICE_STATE = GM_DEVICE_STATE_MODE_DISABLED;
-				core_func_send_event(ADD_REG_DEVICE_STATE, true);
-			}
-		}
-		
-	}
-	reti();
 }
 
+ISR(PORTQ_INT1_vect, ISR_NAKED)
+{
+	/* Losing permission acts at once; regaining it is debounced by interlock_tick */
+	interlock_check();
+	reti();
+}

@@ -346,6 +346,89 @@ static void test_jog(void)
 	CHECK(motion_jog(0, 20000.0f, true), "4th motor jog of cost 52 admitted (load 364)");
 }
 
+/* Jog requests launch at the next planner tick; until then they must still count
+ * for admission (audit d0025ed finding 5: StepRelative [10,10,10,10] started all four). */
+static void test_pending_jog_admission(void)
+{
+	printf("pending jogs count for admission\n");
+	reset_all();
+	CHECK(motion_jog(0, 100000.0f, true), "1st jog at 10 us admitted");
+	CHECK(motion_jog(1, 100000.0f, true), "2nd jog at 10 us admitted next to a pending one (load 520)");
+	CHECK(!motion_jog(2, 100000.0f, true), "3rd jog at 10 us refused next to two pending ones");
+	motion_set_profile_us(3, 10, 2000, 1000000);
+	CHECK(!motion_admit(3), "positioning move at 10 us refused next to two pending jogs");
+	motion_load_t l;
+	motion_load_running(&l, 0);
+	CHECK(l.moving == 2 && l.isr_permille == 520, "pending jogs in the load: %u motors, %u permille", l.moving, l.isr_permille);
+	sim_run_ms(2);
+	CHECK(sim[0].running && sim[1].running && !sim[2].running, "only the two admitted jogs run");
+	/* four at 20 us, one after the other within a tick: the 4th is refused (load 520 > 368).
+	 * motion_jog_us (the register path, integer cost) must agree with motion_jog. */
+	reset_all();
+	for (int i = 0; i < 3; i++) CHECK(motion_jog_us(i, 20, true), "jog %d at 20 us admitted", i);
+	CHECK(motion[0].jog_cost == 130 && fabsf(motion[0].jog_v - 50000.0f) < 5.0f,
+	      "motion_jog_us(20): cost %u, speed %.1f", motion[0].jog_cost, (double)motion[0].jog_v);
+	CHECK(!motion_jog_us(3, 20, true), "4th jog at 20 us refused before any has launched");
+	CHECK(!motion_jog(3, 50000.0f, true), "same with motion_jog");
+	/* the jog's timer period comes with the request (the planner does no float divide) */
+	CHECK(motion[0].jog_per == 80, "motion_jog_us(20): period %u ticks", motion[0].jog_per);
+	sim_run_ms(2);
+	CHECK(motion[0].period_ticks == 80 && motion[2].period_ticks == 80,
+	      "jogs launched at the requested period: %u, %u", motion[0].period_ticks, motion[2].period_ticks);
+	CHECK(motion_jog_us(0, 40, true), "jog speed change admitted");
+	sim_run_ms(2);
+	CHECK(motion[0].period_ticks == 160, "speed change applied: period %u", motion[0].period_ticks);
+	/* a jog waiting to replace a positioning move counts at the larger of the two */
+	reset_all();
+	motion_set_profile_us(0, 10, 2000, 2000000);   /* cost 260 */
+	motion_request(0, 50000);
+	sim_run_ms(5);
+	motion_jog(0, 100.0f, true);                   /* cost 0, pending until the move has stopped */
+	motion_load_running(&l, 0);
+	CHECK(l.isr_permille == 260, "move being replaced by a slow jog still counts 260 (got %u)", l.isr_permille);
+}
+
+/* A request that arrives after the last pulse but before the planner closes the
+ * move (audit d0025ed finding 10): it must start a new move, not extend the
+ * finished one. Also after a completed stop: the new move starts from the true position. */
+static void run_until_timer_stops(uint8_t i)
+{
+	for (int ms = 0; ms < 100000 && sim[i].running; ms++) {
+		for (int k = 0; k < 10 && sim[i].running; k++) sim_advance(0.0001);
+		if (!sim[i].running) break;       /* stopped mid-millisecond: leave the tick for the test */
+		homing_tick_1ms();
+		motion_tick_1ms();
+	}
+}
+
+static void test_request_after_last_pulse(void)
+{
+	printf("request between the last pulse and the next planner tick\n");
+	reset_all();
+	motion_set_profile_us(0, 100, 2000, 100000);
+	motion_request(0, 100);
+	sim_run_ms(1);
+	run_until_timer_stops(0);
+	CHECK(motion[0].stopped && motion[0].running, "window reproduced: timer off, move not closed yet");
+	CHECK(motion_request(0, 10) == 0, "follow-on request accepted");
+	CHECK(run_until_idle(0, 2000) > 0, "follow-on move finished");
+	CHECK(sim[0].hw_position == 110 && pos[0] == 110, "follow-on made: hw %d, position %d (expected 110)", sim[0].hw_position, pos[0]);
+
+	/* the same after a stop request, with the planner not yet run */
+	reset_all();
+	motion_set_profile_us(0, 100, 2000, 100000);
+	motion_request(0, 5000);
+	sim_run_ms(20);
+	motion_request_stop(0);
+	run_until_timer_stops(0);
+	int32_t stopped_at = sim[0].hw_position;
+	CHECK(motion[0].stopped, "stop completed, not closed yet");
+	CHECK(motion_request(0, 50) == 0, "new request after the stop accepted");
+	CHECK(run_until_idle(0, 2000) > 0, "new move finished");
+	CHECK(sim[0].hw_position == stopped_at + 50 && pos[0] == sim[0].hw_position,
+	      "position after stop + 50: hw %d, register %d (expected %d)", sim[0].hw_position, pos[0], stopped_at + 50);
+}
+
 /* ------------------------------------------------------------------------ */
 /* Homing                                                                    */
 /* ------------------------------------------------------------------------ */
@@ -749,11 +832,54 @@ static void test_staged_profile(void)
 	CHECK(ms > 0 && sim[0].hw_position == 20000 && pos[0] == 20000, "move with a staged change landed at %d", sim[0].hw_position);
 }
 
+/* StepRelative admits a set of jogs once, then starts each unchecked: the result
+ * must be the jog motion_jog_us() would have set up, and a positioning move being
+ * replaced counts at the larger of the two costs, as motion_load_running() does. */
+static void test_jog_set_admitted(void)
+{
+	printf("jog sets admitted once (StepRelative)\n");
+	const uint16_t us[] = {29, 100, 16000, 10};
+	for (size_t c = 0; c < sizeof us / sizeof us[0]; c++) {
+		reset_all();
+		CHECK(motion_jog_us(0, us[c], true), "%u us jog admitted", us[c]);
+		float v = motion[0].jog_v; uint16_t per = motion[0].jog_per, cost = motion[0].jog_cost;
+		reset_all();
+		motion_jog_us_admitted(0, us[c], motion_cost_us(us[c]), true);
+		CHECK(motion[0].jog_pending && motion[0].jog_dir_positive, "%u us: pending, positive", us[c]);
+		CHECK(motion[0].jog_v == v && motion[0].jog_per == per && motion[0].jog_cost == cost,
+		      "%u us: v %g/%g per %u/%u cost %u/%u", us[c], motion[0].jog_v, v, motion[0].jog_per, per, motion[0].jog_cost, cost);
+	}
+	/* four at 29 us reversed through the admitted path, as the bench reversal does */
+	reset_all();
+	motion_load_t l;
+	uint16_t c29 = motion_cost_us(29);
+	motion_load_running(&l, 0xF);
+	for (uint8_t i = 0; i < 4; i++) motion_load_add(&l, motion_jog_set_cost(i, c29));
+	CHECK(motion_load_fits(&l), "four 29 us jogs fit");
+	for (uint8_t i = 0; i < 4; i++) motion_jog_us_admitted(i, 29, c29, true);
+	sim_run_ms(20);
+	for (uint8_t i = 0; i < 4; i++) motion_jog_us_admitted(i, 29, c29, false);
+	sim_run_ms(20);
+	for (uint8_t i = 0; i < 4; i++)
+		CHECK(sim[i].running && !sim[i].dir_positive && pos[i] == sim[i].hw_position, "motor %u reversed, pos %d hw %d", i, pos[i], sim[i].hw_position);
+	/* a fast positioning move replaced by a slow jog counts at the move's cost */
+	reset_all();
+	motion_set_profile_us(0, 12, 2000, 2000000);
+	motion_request(0, 100000);
+	sim_run_ms(50);
+	CHECK(motion_jog_set_cost(0, motion_cost_us(1000)) == motion[0].cost_permille, "set cost %u, move cost %u",
+	      motion_jog_set_cost(0, motion_cost_us(1000)), motion[0].cost_permille);
+	CHECK(motion_jog_set_cost(1, 7) == 7, "idle motor: the jog's own cost");
+}
+
 int main(void)
 {
 	test_fast_helpers();
 	test_staged_profile();
 	test_jog();
+	test_jog_set_admitted();
+	test_pending_jog_admission();
+	test_request_after_last_pulse();
 	test_exact_counts();
 	test_trapezoid_shape();
 	test_limits();

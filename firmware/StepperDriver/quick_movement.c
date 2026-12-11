@@ -37,6 +37,10 @@ bool quick_movement_prepare(uint8_t motor_index, int32_t *pulses, uint16_t *cost
 	*pulses = (int32_t)(n < 0 ? n - 0.5f : n + 0.5f);
 	float vmax = q.speed_mm_s * 1000.0f * motion_recip_fast(q.pulse_um);
 	float v0   = q.start_mm_s * 1000.0f * motion_recip_fast(q.pulse_um);
+	/* Faster than the pulse timer's shortest period: it would silently run at that
+	 * rate instead. Refuse, as the interval registers refuse below 10 us. */
+	const float max_rate = (float)MOTION_F_TICK_HZ / (float)MOTION_MIN_PERIOD_TICKS;
+	if (vmax > max_rate || v0 > max_rate) return false;
 	*cost = motion_cost_permille(vmax > v0 ? vmax : v0);    /* the profile clamps vmax >= v0 */
 	return true;
 }
