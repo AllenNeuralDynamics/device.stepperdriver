@@ -362,10 +362,14 @@ static void test_pending_jog_admission(void)
 	CHECK(l.moving == 2 && l.isr_permille == 520, "pending jogs in the load: %u motors, %u permille", l.moving, l.isr_permille);
 	sim_run_ms(2);
 	CHECK(sim[0].running && sim[1].running && !sim[2].running, "only the two admitted jogs run");
-	/* four at 20 us, one after the other within a tick: the 4th is refused (load 520 > 368) */
+	/* four at 20 us, one after the other within a tick: the 4th is refused (load 520 > 368).
+	 * motion_jog_us (the register path, integer cost) must agree with motion_jog. */
 	reset_all();
-	for (int i = 0; i < 3; i++) CHECK(motion_jog(i, 50000.0f, true), "jog %d at 20 us admitted", i);
-	CHECK(!motion_jog(3, 50000.0f, true), "4th jog at 20 us refused before any has launched");
+	for (int i = 0; i < 3; i++) CHECK(motion_jog_us(i, 20, true), "jog %d at 20 us admitted", i);
+	CHECK(motion[0].jog_cost == 130 && fabsf(motion[0].jog_v - 50000.0f) < 5.0f,
+	      "motion_jog_us(20): cost %u, speed %.1f", motion[0].jog_cost, (double)motion[0].jog_v);
+	CHECK(!motion_jog_us(3, 20, true), "4th jog at 20 us refused before any has launched");
+	CHECK(!motion_jog(3, 50000.0f, true), "same with motion_jog");
 	/* a jog waiting to replace a positioning move counts at the larger of the two */
 	reset_all();
 	motion_set_profile_us(0, 10, 2000, 2000000);   /* cost 260 */

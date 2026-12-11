@@ -189,7 +189,7 @@ void motion_init(int32_t *pos)
 		m->remaining = 0; m->stop_req = 0; m->stopped = 0;
 		m->running = 0; m->dir_positive = 1; m->decel = 0;
 		m->total = 0; m->start_pos = 0;
-		m->jog = 0; m->jog_pending = 0; m->jog_dir_positive = 1; m->jog_v = 0.0f;
+		m->jog = 0; m->jog_pending = 0; m->jog_dir_positive = 1; m->jog_v = 0.0f; m->jog_cost = 0;
 		m->a = 0.0f;   /* forces a full profile update */
 		motion_set_profile_us(i, 250, 2000, motion_legacy_accel(250, 2000, 10));
 	}
@@ -445,11 +445,11 @@ void motion_load_running(motion_load_t *l, uint8_t exclude_mask)
 		if ((exclude_mask & bit) || !(mk->running || (held_mask & bit) || mk->jog_pending)) continue;
 		uint16_t cost;
 		if (mk->jog_pending) {
-			cost = cost_of(mk->jog_v);
+			cost = mk->jog_cost;
 			/* a positioning move runs until the jog replaces it: the larger of the two */
 			if (mk->running && !mk->jog && mk->cost_permille > cost) cost = mk->cost_permille;
 		} else {
-			cost = mk->jog ? cost_of(mk->jog_v) : mk->cost_permille;
+			cost = mk->jog ? mk->jog_cost : mk->cost_permille;
 		}
 		motion_load_add(l, cost);
 	}
@@ -547,15 +547,27 @@ void motion_request_stop(uint8_t i)
 	m->running = 0;
 }
 
-bool motion_jog(uint8_t i, float v, bool positive)
+static bool jog_request(uint8_t i, float v, uint16_t cost, bool positive)
 {
 	motion_t *m = &motion[i];
-	if (v < 1.0f) v = 1.0f;
-	if (!fits_with(i, cost_of(v))) return false;
+	if (!fits_with(i, cost)) return false;
 	m->jog_v = v;
+	m->jog_cost = cost;
 	m->jog_dir_positive = positive;
 	m->jog_pending = 1;
 	return true;
+}
+
+bool motion_jog(uint8_t i, float v, bool positive)
+{
+	if (v < 1.0f) v = 1.0f;
+	return jog_request(i, v, cost_of(v), positive);
+}
+
+bool motion_jog_us(uint8_t i, uint16_t us, bool positive)
+{
+	if (us == 0) us = 1;
+	return jog_request(i, speed_of_us(us), cost_of_us(us), positive);
 }
 
 void motion_jog_stop(uint8_t i)

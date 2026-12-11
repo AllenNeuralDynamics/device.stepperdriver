@@ -1912,7 +1912,7 @@ bool app_write_REG_MOTOR3_MIN_POSITION(void *a)
 
 static bool step_relative_is_stop(int32_t reg) { return reg > -PERIOD_LIMIT && reg < PERIOD_LIMIT; }
 static bool step_relative_in_range(int32_t reg) { return reg >= -STEP_RELATIVE_MAX_US && reg <= STEP_RELATIVE_MAX_US; }
-static float step_relative_speed(int32_t reg) { return 1.0e6f / (float)(reg < 0 ? -reg : reg); }
+static uint16_t step_relative_us(int32_t reg) { return (uint16_t)(reg < 0 ? -reg : reg); }   /* in range */
 
 static bool step_relative(uint8_t i, int32_t reg)
 {
@@ -1924,7 +1924,7 @@ static bool step_relative(uint8_t i, int32_t reg)
 	{
 		motion_jog_stop(i);
 	}
-	else if (!motion_jog(i, step_relative_speed(reg), reg > 0))
+	else if (!motion_jog_us(i, step_relative_us(reg), reg > 0))
 	{
 		return false;   /* would exceed the CPU budget for pulse generation */
 	}
@@ -1954,7 +1954,7 @@ bool app_write_REG_STEP_RELATIVE(void *a)
 		motion_load_t load;
 		motion_load_running(&load, jog_mask);
 		for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
-			if (jog_mask & (1u << i)) motion_load_add(&load, motion_cost_permille(step_relative_speed(reg[i])));
+			if (jog_mask & (1u << i)) motion_load_add(&load, motion_cost_us(step_relative_us(reg[i])));
 		if (!motion_load_fits(&load)) return false;
 	}
 
