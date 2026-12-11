@@ -10,6 +10,8 @@ script centres them and bursts in both directions). Phases, each followed by the
   reversal  four-axis jogs reversed by an array write (stop, then relaunch in one tick)
   trip      four-axis jogs, then an InterlockEnabled write that trips the interlock, then restore
   queue     four MoveRelative + four queued MoveRelative, then StopMotors 0xF
+  current   MaximumRunCurrent rewritten (same value) while four axes move: a float divide
+            and a bit-banged I2C transfer (~75 us of busy-waiting) in the write slot
 A slot overrun halts the device (fast-blinking state LED, drivers off): power-cycle it.
 Before db541c1 the reversal at 29 us did exactly that.
 
@@ -134,6 +136,21 @@ for k in range(a.reps):
     write(dev, sd.StopMotors, 0xF)
     time.sleep(0.03)
 sample("StopMotors with queued moves")
+for m in range(4):
+    write(dev, getattr(sd, f"Motor{m}MoveAbsolute"), centre[m])
+for m in range(4):
+    wait_stopped(dev, m)
+cur = [float(read(dev, getattr(sd, f"Motor{m}MaximumRunCurrent"))) for m in range(4)]
+for k in range(a.reps // 4):
+    s = 1 if k % 2 == 0 else -1
+    for m in range(4):
+        write(dev, getattr(sd, f"Motor{m}MoveRelative"), s * 4000)
+    for _ in range(3):
+        for m in range(4):
+            write(dev, getattr(sd, f"Motor{m}MaximumRunCurrent"), cur[m])
+    for m in range(4):
+        wait_stopped(dev, m)
+sample("current writes while moving")
 for m in range(4):
     write(dev, getattr(sd, f"Motor{m}MoveAbsolute"), centre[m])
 for m in range(4):
