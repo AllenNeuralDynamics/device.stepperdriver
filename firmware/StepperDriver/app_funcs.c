@@ -2254,6 +2254,9 @@ void app_read_REG_RESERVED12(void) { app_regs.REG_RESERVED12 = prof_margin_min; 
 void app_read_REG_RESERVED13(void) { app_regs.REG_RESERVED13 = prof_margin_ovf_min; prof_margin_ovf_min = 0xFFFF; }
 void app_read_REG_RESERVED14(void) { app_regs.REG_RESERVED14 = prof_late; prof_late = 0; }
 void app_read_REG_RESERVED15(void) { app_regs.REG_RESERVED15 = prof_ovf_slots; prof_ovf_slots = 0; }
+/* Reserved16 (U8): longest command slot since the last read, in 4 us units (16 ticks of 0.25 us). */
+extern volatile uint16_t prof_cmd_slot_max;
+void app_read_REG_RESERVED16(void) { uint16_t t = (uint16_t)((prof_cmd_slot_max + 15u) / 16u); app_regs.REG_RESERVED16 = t > 255 ? 255 : (uint8_t)t; prof_cmd_slot_max = 0; }
 #else
 void app_read_REG_RESERVED8(void) {}
 #endif
@@ -2374,7 +2377,9 @@ bool app_write_REG_RESERVED15(void *a)
 /************************************************************************/
 /* REG_RESERVED16                                                       */
 /************************************************************************/
+#ifndef MOTION_PROFILE_1MS
 void app_read_REG_RESERVED16(void) {}
+#endif
 bool app_write_REG_RESERVED16(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);

@@ -436,6 +436,8 @@ volatile uint16_t prof_margin_min = 0xFFFF;
 volatile uint16_t prof_margin_ovf_min = 0xFFFF;
 volatile int16_t  prof_late;
 volatile int16_t  prof_ovf_slots;
+volatile uint16_t prof_cmd_slot_max;   /* longest slot without the 1 ms callback (command slots) */
+static uint8_t   prof_in_1ms;
 static uint16_t prof_t1ms_start, prof_slot_start, prof_deadline, prof_cca_prev;
 static uint8_t  prof_has_deadline, prof_is_ovf, prof_ready;
 
@@ -503,7 +505,7 @@ static void prof_start_slot(void)
 	prof_ready = 1;
 }
 
-static void prof_start_1ms(void)  { prof_t1ms_start = prof_now(); }
+static void prof_start_1ms(void)  { prof_t1ms_start = prof_now(); prof_in_1ms = 1; }
 
 static void prof_end_1ms(void)
 {
@@ -516,6 +518,8 @@ static void prof_slot_end(void)
 	uint16_t now = prof_now();
 	uint16_t dt = (uint16_t)(now - prof_slot_start);
 	if (dt > prof_slot_max) prof_slot_max = dt;
+	if (!prof_in_1ms && dt > prof_cmd_slot_max) prof_cmd_slot_max = dt;
+	prof_in_1ms = 0;
 	if (prof_is_ovf) prof_ovf_slots++;
 	if (!prof_has_deadline) return;
 	int16_t margin = (int16_t)(prof_deadline - now);
