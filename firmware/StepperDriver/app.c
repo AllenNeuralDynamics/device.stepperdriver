@@ -15,6 +15,7 @@
 #include "i2c.h"
 #include "stepper_control.h"
 #include "homing.h"
+#include "interlock.h"
 
 #ifndef HW_VERSION_H
 #define HW_VERSION_H 1
@@ -249,7 +250,6 @@ void core_callback_device_to_speed(void) {}
 /* Callbacks: 1 ms timer                                                */
 /************************************************************************/
 #define MOTOR_ENABLED_LED_PULSE_DURATION_MS 50
-#define ENABLE_DEVICE_DEBOUCE_PERIOD_MS 250
 
 /* Counts the core's 500 us slots, reset to 0 every second. Slot n runs
  * core_callback_t_1ms (the motion planner) when n is even, so periodic events
@@ -258,8 +258,6 @@ void core_callback_device_to_speed(void) {}
  * already the busiest (measured, tests/hw/10_planner_timing.py --events 3). */
 uint16_t acquisition_counter = 0;
 
-extern uint8_t enable_counter;
-extern void enable_motors (void);
 
 /* Relative pulses requested by the host, applied by the 1 ms callback. */
 int32_t user_requested_steps[MOTORS_QUANTITY];
@@ -339,27 +337,9 @@ void core_callback_t_before_exec(void)
 		}
 	}
 	
-	if (enable_counter)
-	{
-		if ((read_EMERGENCY == false && app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_CLOSED) || (read_EMERGENCY == true && app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_OPEN))
-		{		
-			if ((acquisition_counter % 20) == 0) // 100 Hz meaning 10 ms period
-			{
-				enable_counter++;
-			
-				if (enable_counter > ENABLE_DEVICE_DEBOUCE_PERIOD_MS / 10)
-				{
-					enable_counter = 0;
-				
-					enable_motors();
-				}
-			}
-		}
-		else
-		{
-			enable_counter = 1;
-		}
-	}
+	/* Interlock: drivers off at once when it stops permitting them, back on after
+	 * 250 ms of permission (10 ms debounce steps: 20 slots of 500 us) */
+	interlock_tick((acquisition_counter % 20) == 0);
 	
 	/* Notify moves that finished or were stopped since the last millisecond */
 	/* Homing legs stop many times; HomingState reports the outcome instead. The

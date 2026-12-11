@@ -6,6 +6,7 @@
 #include "stepper_control.h"
 #include "quick_movement.h"
 #include "homing.h"
+#include "interlock.h"
 #include <avr/pgmspace.h>
 
 #define PERIOD_LIMIT 10      /* us between pulses; 100k pulses/s */
@@ -352,24 +353,20 @@ bool app_write_REG_ENABLE_DRIVER(void *a)
 	
 	app_read_REG_MOTOR_RAISED_ERROR();
 	
-	if ((app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_CLOSED && read_EMERGENCY == false) || (app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_OPEN && read_EMERGENCY == true))
-	{		
-		if ((reg & B_MOTOR0) && (app_regs.REG_MOTOR_RAISED_ERROR & B_MOTOR0)) return false;
-		if ((reg & B_MOTOR1) && (app_regs.REG_MOTOR_RAISED_ERROR & B_MOTOR1)) return false;
-		if ((reg & B_MOTOR2) && (app_regs.REG_MOTOR_RAISED_ERROR & B_MOTOR2)) return false;
-		if ((reg & B_MOTOR3) && (app_regs.REG_MOTOR_RAISED_ERROR & B_MOTOR3)) return false;		
-		
+	if (!interlock_permits()) return false;
+	if (reg & app_regs.REG_MOTOR_RAISED_ERROR & 0x0F) return false;   /* a driver with a latched fault */
+	
+	motors_enabled_mask |= reg;
+	
+	/* While the interlock's re-enable debounce is still counting, the drivers stay
+	 * off: the debounce switches every enabled driver on when it completes. */
+	if (interlock_ready())
+	{
 		if (reg & B_MOTOR0) set_DRIVE_ENABLE_M0;
 		if (reg & B_MOTOR1) set_DRIVE_ENABLE_M1;
 		if (reg & B_MOTOR2) set_DRIVE_ENABLE_M2;
 		if (reg & B_MOTOR3) set_DRIVE_ENABLE_M3;
 	}
-	else
-	{
-		return false;
-	}
-	
-	motors_enabled_mask |= reg;
 
 	app_regs.REG_ENABLE_DRIVER = reg;
 	return true;
@@ -1213,6 +1210,7 @@ bool app_write_REG_INTERLOCK_ENABLED(void *a)
 		return false;
 
 	app_regs.REG_INTERLOCK_ENABLED = reg;
+	interlock_check();   /* the connector may no longer permit the drivers: no edge will say so */
 	return true;
 }
 
@@ -1329,14 +1327,9 @@ bool app_write_REG_DIGITAL_INPUT_STATE(void *a)
 /************************************************************************/
 void app_read_REG_DEVICE_STATE(void)
 {
-	if (app_regs.REG_INTERLOCK_ENABLED == GM_INTERLOCK_ENABLED_CONFIG_CLOSED)
-	{
-		app_regs.REG_DEVICE_STATE = (read_EMERGENCY) ? GM_DEVICE_STATE_MODE_DISABLED: GM_DEVICE_STATE_MODE_ENABLED;
-	}
-	else
-	{
-		app_regs.REG_DEVICE_STATE = (read_EMERGENCY) ? GM_DEVICE_STATE_MODE_ENABLED: GM_DEVICE_STATE_MODE_DISABLED;
-	}
+	/* Enabled only once the interlock permits the drivers and its re-enable debounce
+	 * has completed, the same condition the drivers follow (not the connector alone) */
+	app_regs.REG_DEVICE_STATE = interlock_ready() ? GM_DEVICE_STATE_MODE_ENABLED : GM_DEVICE_STATE_MODE_DISABLED;
 }
 
 bool app_write_REG_DEVICE_STATE(void *a)
