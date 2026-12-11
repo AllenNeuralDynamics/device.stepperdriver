@@ -147,7 +147,7 @@ While the workflow is running, you can also adjust the properties and press <kbd
 
 ## Exercise 5: Stop motors
 
-The [`StopMotors`] register immediately halts motors regardless of any current move command and can be used as an emergency stop.
+The [`StopMotors`] register halts motors at the next pulse regardless of any current move command, and cancels homing and any move queued behind the current one. It is a software stop; it can't replace a hardware emergency stop.
 
 :::workflow
 ![StepperDriver Stop Motors](../workflows/stepperdriver-controlmotor-stopmotors.bonsai)
@@ -166,7 +166,7 @@ Run the workflow and use the move commands from the previous exercises to set th
 
 ## Exercise 6: Move continuously
 
-The [`StepRelative`] register ignores the acceleration profile and moves the motor continuously at a fixed speed determined by the step interval and a direction indicated by the sign of the value. 
+The [`StepRelative`] register ignores the acceleration profile and moves the motor continuously at a fixed speed determined by the step interval and a direction indicated by the sign of the value. The interval can be 10 to 16000 µs; larger values are refused, and 0 (or 1 to 9) stops the motor. A write is also refused if the motors moving at once would exceed the pulse rate the device can generate.
 
 > [!WARNING]
 > Ensure that position limits or the stop command are in place before trying this exercise.

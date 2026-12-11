@@ -28,7 +28,10 @@ Set up the standard Harp [device pattern](https://harp-tech.org/articles/operato
 
 ## Configure interlock state
 
-The `StepperDriver` includes an external interlock terminal (labelled `Enable` on the device) designed for use with a safety switch. The interlock setting must be configured to enable the device.
+The `StepperDriver` includes an external interlock terminal (labelled `Enable` on the device) for a switch that turns the motors off. The interlock setting must be configured to enable the device.
+
+> [!IMPORTANT]
+> The interlock is handled by the firmware: it is a convenient way to turn the motors off, not a safety function. Whenever the connector stops matching [`InterlockEnabled`](xref:Harp.StepperDriver.InterlockEnabled), including straight after writing that register, every driver switches off at once, all motion and queued moves are cancelled, and the motors lose their homed state. The drivers that were enabled switch back on once the connector has matched again for 250 ms; [`DeviceState`](xref:Harp.StepperDriver.DeviceState) reports `Enabled` from then on. Configure `InterlockEnabled` before enabling the drivers.
 
 :::workflow
 ![StepperDriver Interlock](../workflows/stepperdriver-configuration-interlock.bonsai)
@@ -107,6 +110,8 @@ To disable the driver, set up a separate pipeline:
 - Insert a [`MulticastSubject`] operator named `StepperDriver Commands`.
 
 Run the workflow and press <kbd>1</kbd> to enable the driver and <kbd>2</kbd> to disable the driver. When the driver is enabled, the LED above the driver connection on the device will blink red.
+
+`EnableDriver` is refused while the interlock does not permit the device, and for a driver with a latched fault (see `MotorRaisedError`). Disabling a driver also stops its motor, cancels any queued move and clears its homed state.
 
 > [!TIP]
 > To target multiple drivers, enter their names, separated by a comma, for the `EnableDriver` and `DisableDriver` properties (e.g. `Motor0`, `Motor1`).

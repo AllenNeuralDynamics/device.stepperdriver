@@ -66,6 +66,17 @@ use the same engine. Things worth knowing:
 
 - Stops (end of move, `StopMotors`, inputs, emergency) take effect at the next pulse, so
   the pulse count is always exact; at the slowest configured speed that is up to 16 ms.
+  An input stop is requested about 300 µs after the edge (3 pulses past it at 100 µs
+  between pulses, the next pulse from about 400 µs). Every stop (`StopMotors`,
+  `DisableDriver`, inputs, driver faults, the interlock) also cancels a move queued
+  behind the current one.
+- `StepRelative` intervals above 16000 µs are refused; 1-9 µs stops like 0. The array
+  write checks all four values, and admits the motors that start as one set.
+- The interlock (`InterlockEnabled`) is a firmware switch, not a safety function. Losing
+  permission, by the connector or by a write to `InterlockEnabled`, switches every
+  driver off at once and clears the homed bits; the enabled drivers come back after
+  250 ms of permission. `EnableDriver` is refused without permission or for a driver
+  with a latched fault. `DeviceState` reads `Enabled` only when drivers may be on.
 - A move, jog or homing request is refused (error reply) if it would overload the CPU.
   The Harp core runs its callbacks in a timer interrupt with a 480-512 µs deadline per
   slot, and overrunning it hangs the device; the 1 ms planner runs there (~30 µs per
