@@ -7,7 +7,9 @@ firmware reset in each way it can, and checks what the board reports afterwards.
 
   status            ResetStatus, and the RST.STATUS flags seen at boot (Reserved8, release
                     build only)
-  reset             a requested reset (ResetDevice, boot mode kept): expect Cause 1, count kept
+  reset             a requested reset (ResetDevice, boot mode kept): expect Cause 1, count kept.
+                    --default resets to the default registers instead, a path that writes
+                    EEPROM inside the handler (like a save; the board then boots from defaults)
   save              a register save: writes Motor3MaximumStepInterval - 1, saves, checks the
                     value came back and Cause 1, then writes the old value and saves again.
                     Prints how long each save held the board. With --jog-us the motor
@@ -173,6 +175,7 @@ def main() -> None:
     add_port_arg(p)
     p.add_argument("command", choices=["status", "reset", "save", "idle", "drill", "feedgap"])
     p.add_argument("mode", nargs="?", type=int, choices=[1, 2, 3, 4], help="drill mode")
+    p.add_argument("--default", action="store_true", help="reset: restore the default registers")
     p.add_argument("--minutes", type=float, default=10.0, help="idle: how long")
     p.add_argument("--motor", type=int, default=0)
     p.add_argument("--jog-us", type=int, default=0, help="jog the motor at this interval first (0: no motion)")
@@ -192,7 +195,8 @@ def main() -> None:
         pass
 
     elif a.command == "reset":
-        dev, _ = requested_reset(dev, a.port, boot_mode_flag(dev), "reset")
+        flag = core.ResetFlags.RESTORE_DEFAULT if a.default else boot_mode_flag(dev)
+        dev, _ = requested_reset(dev, a.port, flag, "reset")
         s = status(dev); show(s, "after:  ")
         check(s["cause"] == 1, "cause 1 (requested)", failures)
         check(s["count"] == before["count"], "fault count unchanged", failures)

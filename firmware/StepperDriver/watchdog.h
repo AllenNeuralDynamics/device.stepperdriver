@@ -18,7 +18,8 @@
  *
  * The core's EEPROM writes busy-wait for seconds inside the slot interrupt. The
  * wrapped eeprom_wr_byte makes motion safe on the first byte, lengthens the
- * period and feeds before every byte; each such save ends in a requested reset.
+ * period (WD_PERIOD_EEPROM) and feeds before every byte; each such save ends in
+ * a requested reset.
  */
 #ifndef _WATCHDOG_H_
 #define _WATCHDOG_H_
@@ -46,8 +47,11 @@
 /* Period from main to the first slot: longer than one TCC1 period (1 s) at the
  * oscillator's worst tolerance. */
 #define WD_PERIOD_BOOT     WDT_PER_2KCLK_gc
-/* Period while the core writes EEPROM: longer than one byte write. */
-#define WD_PERIOD_EEPROM   WDT_PER_256CLK_gc   /* the core's PER_WDT_250ms names a constant the device header lacks */
+/* Period while the core writes EEPROM (a register save, a restore to defaults, a
+ * device name). The writes overrun the slot, so TCC1 passes its next compare and
+ * the next slot (and feed) waits for TCC1 to wrap: up to 1 s after the handler
+ * returns. Motion is already safe and a reset always follows. */
+#define WD_PERIOD_EEPROM   WDT_PER_2KCLK_gc
 
 typedef struct
 {

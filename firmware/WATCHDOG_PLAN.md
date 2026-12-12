@@ -48,7 +48,12 @@ The core is a binary (`core/libATxmega128A1U-1.15.a`). These come from its disas
    as do the device-name and other common-register saves (fewer bytes). At the usual several ms a byte
    that is seconds without a feed. A watchdog reset in the middle leaves the EEPROM half old, half new,
    with a valid marker byte. Every runtime EEPROM write path sets `shutdown_counter = 3`, so each one
-   ends in a reset about 1.5 ms after it returns. The app itself never writes EEPROM.
+   ends in a reset three slots after the next slot. The app itself never writes EEPROM.
+   **Corrected on the bench (2026-12-11):** the writes overrun the slot, TCC1 passes its next compare,
+   and the next slot waits for TCC1 to wrap: up to 1 s after the handler returns, with no feed. The
+   same happens at start-up (the core starts TCC1 before the app's 500 ms of hardware init). So the
+   save period and the period from `main` to the first slot are both 2 s, and the first
+   `core_callback_t_1ms` sets the running period.
 5. **The core's calls are wrappable.** It reaches `wdt_reset_device` and `eeprom_wr_byte` through
    external symbols, so `-Wl,--wrap=wdt_reset_device -Wl,--wrap=eeprom_wr_byte` lets the app run code
    at both points without touching the library.
@@ -210,6 +215,14 @@ The watchdog fails silently: nothing looks wrong until the day it is needed.
 
 The long-run monitor matters most. On 2026-12-11 the soak script kept going after the board stopped
 answering, and nothing flagged it except the noise.
+
+## Bench results so far (2026-12-11)
+
+- The bootloader keeps both the `RST.STATUS` flags and the `.noinit` record (still open 2: settled).
+- A reset takes about 5.5 s to answer again (the bootloader waits after a watchdog reset); a
+  register save about 10.7 s. "Answers within 1 s" in step 3 cannot hold: use 10 s.
+- Power-up reads power-on with PORF; ResetDevice (both boot modes) and a register save read
+  requested, count unchanged.
 
 ## Still open
 
