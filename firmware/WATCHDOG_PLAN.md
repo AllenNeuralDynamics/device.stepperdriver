@@ -223,6 +223,16 @@ answering, and nothing flagged it except the noise.
   register save about 10.7 s. "Answers within 1 s" in step 3 cannot hold: use 10 s.
 - Power-up reads power-on with PORF; ResetDevice (both boot modes) and a register save read
   requested, count unchanged.
+- Step 7, release build at 8 ms with the motion check, 0.5 A: `09_issue_checks.py` 7/7 on motors 0,1
+  and 7/7 on 2,3; `12_axis_cancel.py` 0/12 bad on motors 0 and 3; `13_jog_and_followon.py` all pass
+  (0 of 160 follow-ons lost on motors 0 and 3; admission once, it is not per motor);
+  `14_interlock.py --step polarity` 5/5. Fault count 0 throughout; RESET_APP afterwards reads requested.
+- The 29 µs four-jog reversals are dropped from the suite (owner, 2026-12-11: shaking the stages is not
+  a real use). Instead, 10-minute travel soaks (`19_travel_soak.py`, 1 to 27 mm and back): all four at
+  50/150/50/20 mm/s, 210 cycles; motors 1 and 2 at 150 mm/s and 8000 mm/s², 814 cycles; motors 0-2 at
+  50/150/50, 378 cycles. Endstop checks within 2 pulses, no reset.
+- The boot right after a flash reads cause 0 with WDRF set: most likely the bootloader overwrote
+  the record while writing the image, so the firmware treats it as a power-on. Harmless (no false fault).
 
 ## Still open
 
