@@ -592,8 +592,8 @@ void core_callback_t_1ms(void)
 #endif
 	/* The only feed while running: if the slot interrupt stops reaching here,
 	   the watchdog resets the board and the step timers stop */
-	wd_settle();
 	wd_feed();
+	wd_settle();
 }
 
 /************************************************************************/

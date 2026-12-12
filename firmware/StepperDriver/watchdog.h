@@ -41,9 +41,10 @@
 #define WD_STAGE_REGISTER     6   /* inside a register read or write handler */
 #define WD_STAGE_CORE         7   /* back in the core after a register handler */
 
-/* Watchdog period while running. The overtravel after a hang scales with it
- * (WATCHDOG_PLAN.md). */
-#define WD_PERIOD          WDT_PER_32CLK_gc
+/* Watchdog period while running: the shortest the chip offers. The overtravel
+ * after a hang scales with it (WATCHDOG_PLAN.md). The longest feed gap measured
+ * under the bench loads is 1.18 ms (15_slot_margins.py, 10_planner_timing.py). */
+#define WD_PERIOD          WDT_PER_8CLK_gc
 /* Period from main to the first slot: longer than one TCC1 period (1 s) at the
  * oscillator's worst tolerance. */
 #define WD_PERIOD_BOOT     WDT_PER_2KCLK_gc
@@ -71,9 +72,10 @@ void wd_boot(void);
 /* Enable the watchdog (WD_PERIOD_BOOT). In main, after hwbp_app_initialize,
  * before interrupts. */
 void wd_arm(void);
-/* Set the running period once: called every ms from core_callback_t_1ms, before
- * the feed. Never waits: while a watchdog write is still synchronising (a few ms)
- * it tries again the next ms. */
+/* Set the running period once: called every ms from core_callback_t_1ms, right
+ * after the feed, so the count is near zero when the short period takes effect.
+ * Never waits: while a watchdog write is still synchronising (a few ms) it tries
+ * again the next ms. */
 void wd_settle(void);
 /* The core's halt path is about to blink until the watchdog resets the board. */
 void wd_note_halt(void);

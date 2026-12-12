@@ -53,7 +53,7 @@ RESERVED16 = 129
 # Private registers (not in the schema module): Reserved8 (121), Reserved10 (123), Reserved16 (129)
 _reg = lambda base, addr: type(f"R{addr}", (base,), {"address": addr, "__annotations__": {"address": ClassVar[int]}})
 R8, R10, R16 = _reg(RegisterU16, 121), _reg(RegisterU16, 123), _reg(RegisterU8, RESERVED16)
-WD_PERIOD_MS = 32          # nominal; the plan moves to 8 ms after step 5
+WD_PERIOD_MS = 8           # nominal (WD_PERIOD in watchdog.h)
 WD_TOLERANCE = 1.30        # assumed oscillator tolerance (WATCHDOG_PLAN.md, still open 5)
 
 

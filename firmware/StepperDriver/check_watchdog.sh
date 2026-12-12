@@ -14,10 +14,10 @@ DIS=$($OBJDUMP -d "$ELF")
 
 fail() { echo "check_watchdog: $1" >&2; exit 1; }
 
-calls() {  # calls <caller> <callee>: number of calls from caller to callee
+calls() {  # calls <caller> <callee>: number of calls (or tail jumps) from caller to callee
 	echo "$DIS" | awk -v from="<$1>:" -v to="<$2>" '
 		/^[0-9a-f]+ <.*>:$/ { fn = $2 }
-		fn == from && /call/ && $NF == to { n++ }
+		fn == from && /call|jmp/ && $NF == to { n++ }
 		END { print n + 0 }'
 }
 
