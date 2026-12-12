@@ -13,6 +13,11 @@ Needs the rig homed (11_home_rig.py, all four axes). With the watchdog, a wedge 
 board within ~10 ms and the motors stop; someone stays at the rig all the same.
 
     uv run 17_reversal_soak.py --port COM20 --us 60,45,29 --sets 200
+    uv run 17_reversal_soak.py --port COM20 --motors 0,1,2     # leave motor 3 (vertical) still
+
+Motor 3 on the rig is a vertical stage: jogs start at full speed with no ramp, and above
+~20 mm/s (62 us) it loses steps under gravity and drifts down. The firmware counts pulses, not
+travel, so a drifted axis reaches its end while its position still reads mid-travel.
 """
 from __future__ import annotations
 
@@ -32,22 +37,25 @@ p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDes
 add_port_arg(p)
 p.add_argument("--us", default="60,45,29", help="comma-separated jog intervals, run in order")
 p.add_argument("--sets", type=int, default=200)
+p.add_argument("--motors", default="0,1,2,3", help="axes to jog; the others stay still")
 a = p.parse_args()
 dev = open_stepper(a.port)
 dev.REPLY_TIMEOUT = 0.5
 start = wd.status(dev)
 wd.show(start, "start: ")
+MOTORS = [int(m) for m in a.motors.split(",")]
+MASK = sum(1 << m for m in MOTORS)
 homed = int(dev.read(sd.HomingState).payload.homed)
-if homed & 0xF != 0xF:
-    sys.exit(f"homed {homed:#x}: home all four axes first (11_home_rig.py)")
-J = lambda v: sd.StepRelativePayload(motor0=v, motor1=v, motor2=v, motor3=v)
+if homed & MASK != MASK:
+    sys.exit(f"homed {homed:#x}: home the axes in --motors first (11_home_rig.py)")
+J = lambda v: sd.StepRelativePayload(**{f"motor{m}": (v if m in MOTORS else 0) for m in range(4)})
 
 
 def centre() -> None:
-    for m in range(4):
+    for m in MOTORS:
         write(dev, getattr(sd, f"Motor{m}MoveAbsolute"), CENTRE[m])
         time.sleep(0.002)
-    for m in range(4):
+    for m in MOTORS:
         wait_stopped(dev, m)
 
 
@@ -71,7 +79,7 @@ for us in [int(v) for v in a.us.split(",") if v.strip()]:
     for k in range(1, a.sets + 1):
         for name, step in (("jog", lambda: write(dev, sd.StepRelative, J(us))),
                            ("reverse", lambda: write(dev, sd.StepRelative, J(-us))),
-                           ("stop", lambda: write(dev, sd.StopMotors, 0xF))):
+                           ("stop", lambda: write(dev, sd.StopMotors, MASK))):
             try:
                 step()
             except DeviceError:
