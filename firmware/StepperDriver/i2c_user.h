@@ -6,6 +6,10 @@
 /************************************************************************/
 #define F_CPU 32000000
 
+/* Data bytes per i2c_dev_t. The digital pots only take register writes; a register
+   read fills 2 bytes. Each byte here costs SRAM twice (two devices). */
+#define MAX_I2C_DATA 2
+
 
 /************************************************************************/
 /* User: don't change                                                   */

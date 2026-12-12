@@ -256,7 +256,8 @@ uint8_t app_regs_type[] = {
 	TYPE_U16,
 	TYPE_U16,
 	TYPE_U32,
-	TYPE_U16
+	TYPE_U16,
+	TYPE_U8
 };
 
 uint16_t app_regs_n_elements[] = {
@@ -375,6 +376,7 @@ uint16_t app_regs_n_elements[] = {
 	1,
 	1,
 	1,
+	4,
 	4,
 	4,
 	4,
@@ -502,5 +504,6 @@ uint8_t *app_regs_pointer[] = {
 	(uint8_t*)(app_regs.REG_HOMING_STEP_INTERVAL),
 	(uint8_t*)(app_regs.REG_HOMING_SLOW_STEP_INTERVAL),
 	(uint8_t*)(app_regs.REG_HOMING_SEARCH_DISTANCE),
-	(uint8_t*)(app_regs.REG_HOMING_BACKOFF)
+	(uint8_t*)(app_regs.REG_HOMING_BACKOFF),
+	(uint8_t*)(app_regs.REG_RESET_STATUS)
 };

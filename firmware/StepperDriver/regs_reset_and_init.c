@@ -6,6 +6,7 @@
 #include "app_funcs.h"
 #include "stepper_control.h"
 #include "app_ios_and_regs.h"
+#include "watchdog.h"
 
 extern AppRegs app_regs;
 
@@ -70,6 +71,8 @@ void core_callback_reset_registers(void)
 	app_regs.REG_HOME_MOTORS = 0;
 	app_regs.REG_HOMING_STATE = 0;
 	
+	app_read_REG_RESET_STATUS();
+	
 	app_regs.REG_ENCODER_SAMPLING_RATE = GM_ENCODER_SAMPLING_RATE_CONFIG_RATE100_HZ;
 	
 	app_regs.REG_INPUT0_OP_MODE = GM_INPUT_OP_MODE_CONFIG_STOP_MOTOR0_ON_RISING;
@@ -113,6 +116,11 @@ void core_callback_reset_registers(void)
 void core_callback_registers_were_reinitialized(void)
 {
 	/* Update registers if needed */
+	
+	/* After a watchdog or halt reset the drivers stay off, even if EnableDriver
+	   was saved: the host enables them again (and re-homes) */
+	if (wd_fault_reset()) app_regs.REG_ENABLE_DRIVER = 0;
+	app_read_REG_RESET_STATUS();
 	
 	app_write_REG_ENABLE_DRIVER(&app_regs.REG_ENABLE_DRIVER);	// Motors are disabled by io default
 	app_write_REG_ENABLE_DIGITAL_INPUTS(&app_regs.REG_ENABLE_DIGITAL_INPUTS);

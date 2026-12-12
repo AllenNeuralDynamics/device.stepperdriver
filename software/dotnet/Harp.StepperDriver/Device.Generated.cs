@@ -163,7 +163,8 @@ namespace Harp.StepperDriver
             { 148, typeof(HomingStepInterval) },
             { 149, typeof(HomingSlowStepInterval) },
             { 150, typeof(HomingSearchDistance) },
-            { 151, typeof(HomingBackoff) }
+            { 151, typeof(HomingBackoff) },
+            { 152, typeof(ResetStatus) }
         };
 
         /// <summary>
@@ -518,6 +519,7 @@ namespace Harp.StepperDriver
     /// <seealso cref="HomingSlowStepInterval"/>
     /// <seealso cref="HomingSearchDistance"/>
     /// <seealso cref="HomingBackoff"/>
+    /// <seealso cref="ResetStatus"/>
     [XmlInclude(typeof(EnableDriver))]
     [XmlInclude(typeof(DisableDriver))]
     [XmlInclude(typeof(EnableEncoders))]
@@ -620,6 +622,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(HomingSlowStepInterval))]
     [XmlInclude(typeof(HomingSearchDistance))]
     [XmlInclude(typeof(HomingBackoff))]
+    [XmlInclude(typeof(ResetStatus))]
     [Description("Filters register-specific messages reported by the StepperDriver device.")]
     public class FilterRegister : FilterRegisterBuilder, INamedElement, ICustomTypeDescriptor
     {
@@ -743,6 +746,7 @@ namespace Harp.StepperDriver
     /// <seealso cref="HomingSlowStepInterval"/>
     /// <seealso cref="HomingSearchDistance"/>
     /// <seealso cref="HomingBackoff"/>
+    /// <seealso cref="ResetStatus"/>
     [XmlInclude(typeof(EnableDriver))]
     [XmlInclude(typeof(DisableDriver))]
     [XmlInclude(typeof(EnableEncoders))]
@@ -845,6 +849,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(HomingSlowStepInterval))]
     [XmlInclude(typeof(HomingSearchDistance))]
     [XmlInclude(typeof(HomingBackoff))]
+    [XmlInclude(typeof(ResetStatus))]
     [XmlInclude(typeof(TimestampedEnableDriver))]
     [XmlInclude(typeof(TimestampedDisableDriver))]
     [XmlInclude(typeof(TimestampedEnableEncoders))]
@@ -947,6 +952,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(TimestampedHomingSlowStepInterval))]
     [XmlInclude(typeof(TimestampedHomingSearchDistance))]
     [XmlInclude(typeof(TimestampedHomingBackoff))]
+    [XmlInclude(typeof(TimestampedResetStatus))]
     [Description("Filters and selects specific messages reported by the StepperDriver device.")]
     public partial class Parse : ParseBuilder, INamedElement, ICustomTypeDescriptor
     {
@@ -1072,6 +1078,7 @@ namespace Harp.StepperDriver
     /// <seealso cref="HomingSlowStepInterval"/>
     /// <seealso cref="HomingSearchDistance"/>
     /// <seealso cref="HomingBackoff"/>
+    /// <seealso cref="ResetStatus"/>
     [XmlInclude(typeof(EnableDriver))]
     [XmlInclude(typeof(DisableDriver))]
     [XmlInclude(typeof(EnableEncoders))]
@@ -1174,6 +1181,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(HomingSlowStepInterval))]
     [XmlInclude(typeof(HomingSearchDistance))]
     [XmlInclude(typeof(HomingBackoff))]
+    [XmlInclude(typeof(ResetStatus))]
     [Description("Formats a sequence of values as specific StepperDriver register messages.")]
     public partial class Format : FormatBuilder, INamedElement, ICustomTypeDescriptor
     {
@@ -12219,6 +12227,133 @@ namespace Harp.StepperDriver
     }
 
     /// <summary>
+    /// Provides methods for manipulating ResetStatus register messages. Why the device last started,
+    /// kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets
+    /// within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the
+    /// drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again.
+    /// Positions and homing are lost in any reset, so re-home after one.
+    /// </summary>
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    public partial class ResetStatus
+    {
+        /// <summary>
+        /// Represents the address of the <see cref="ResetStatus"/> register. This field is constant.
+        /// </summary>
+        public const int Address = 152;
+
+        /// <summary>
+        /// Represents the payload type of the <see cref="ResetStatus"/> register. This field is constant.
+        /// </summary>
+        public const PayloadType RegisterType = PayloadType.U8;
+
+        /// <summary>
+        /// Represents the length of the <see cref="ResetStatus"/> register. This field is constant.
+        /// </summary>
+        public const int RegisterLength = 4;
+
+        static ResetStatusPayload ParsePayload(byte[] payload)
+        {
+            ResetStatusPayload result;
+            result.Cause = payload[0];
+            result.FaultCount = payload[1];
+            result.Stage = payload[2];
+            result.Register = payload[3];
+            return result;
+        }
+
+        static byte[] FormatPayload(ResetStatusPayload value)
+        {
+            byte[] result;
+            result = new byte[4];
+            result[0] = value.Cause;
+            result[1] = value.FaultCount;
+            result[2] = value.Stage;
+            result[3] = value.Register;
+            return result;
+        }
+
+        /// <summary>
+        /// Returns the payload of the specified <see cref="ResetStatus"/> register message.
+        /// </summary>
+        /// <param name="message">A <see cref="HarpMessage"/> object representing the register message.</param>
+        /// <returns>A value representing the message payload.</returns>
+        public static ResetStatusPayload GetPayload(HarpMessage message)
+        {
+            return ParsePayload(message.GetPayloadArray<byte>());
+        }
+
+        /// <summary>
+        /// Returns the timestamped payload of the specified <see cref="ResetStatus"/> register message.
+        /// </summary>
+        /// <param name="message">A <see cref="HarpMessage"/> object representing the register message.</param>
+        /// <returns>A value representing the timestamped message payload.</returns>
+        public static Timestamped<ResetStatusPayload> GetTimestampedPayload(HarpMessage message)
+        {
+            var (payload, timestamp) = message.GetTimestampedPayloadArray<byte>();
+            return Timestamped.Create(ParsePayload(payload), timestamp);
+        }
+
+        /// <summary>
+        /// Returns a Harp message for the <see cref="ResetStatus"/> register.
+        /// </summary>
+        /// <param name="messageType">The type of the Harp message.</param>
+        /// <param name="value">The payload of the message.</param>
+        /// <returns>
+        /// A <see cref="HarpMessage"/> object for the <see cref="ResetStatus"/> register
+        /// with the specified message type and payload.
+        /// </returns>
+        public static HarpMessage FromPayload(MessageType messageType, ResetStatusPayload value)
+        {
+            return HarpMessage.FromByte(Address, messageType, FormatPayload(value));
+        }
+
+        /// <summary>
+        /// Returns a timestamped Harp message for the <see cref="ResetStatus"/>
+        /// register.
+        /// </summary>
+        /// <param name="timestamp">The timestamp of the message, in seconds.</param>
+        /// <param name="messageType">The type of the Harp message.</param>
+        /// <param name="value">The payload of the message.</param>
+        /// <returns>
+        /// A <see cref="HarpMessage"/> object for the <see cref="ResetStatus"/> register
+        /// with the specified message type, timestamp, and payload.
+        /// </returns>
+        public static HarpMessage FromPayload(double timestamp, MessageType messageType, ResetStatusPayload value)
+        {
+            return HarpMessage.FromByte(Address, timestamp, messageType, FormatPayload(value));
+        }
+    }
+
+    /// <summary>
+    /// Provides methods that return the timestamped payload of ResetStatus register messages. Why the
+    /// device last started, kept across resets. The firmware is watched by a watchdog: if it stops
+    /// running, the board resets within milliseconds and every motor stops. After a watchdog or halt
+    /// reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes
+    /// EnableDriver again. Positions and homing are lost in any reset, so re-home after one.
+    /// </summary>
+    /// <seealso cref="ResetStatus"/>
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    public partial class TimestampedResetStatus : ITimestampedRegister
+    {
+        Type ITimestampedRegister.RegisterType => typeof(ResetStatus);
+
+        /// <summary>
+        /// Represents the address of the <see cref="ResetStatus"/> register. This field is constant.
+        /// </summary>
+        public const int Address = ResetStatus.Address;
+
+        /// <summary>
+        /// Returns the timestamped payload of the specified <see cref="ResetStatus"/> register message.
+        /// </summary>
+        /// <param name="message">A <see cref="HarpMessage"/> object representing the register message.</param>
+        /// <returns>A value representing the timestamped message payload.</returns>
+        public static Timestamped<ResetStatusPayload> GetPayload(HarpMessage message)
+        {
+            return ResetStatus.GetTimestampedPayload(message);
+        }
+    }
+
+    /// <summary>
     /// Represents an operator that creates standard messages for the
     /// StepperDriver device.
     /// </summary>
@@ -12324,6 +12459,7 @@ namespace Harp.StepperDriver
     /// <seealso cref="CreateHomingSlowStepIntervalPayload"/>
     /// <seealso cref="CreateHomingSearchDistancePayload"/>
     /// <seealso cref="CreateHomingBackoffPayload"/>
+    /// <seealso cref="CreateResetStatusPayload"/>
     [XmlInclude(typeof(CreateEnableDriverPayload))]
     [XmlInclude(typeof(CreateDisableDriverPayload))]
     [XmlInclude(typeof(CreateEnableEncodersPayload))]
@@ -12426,6 +12562,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(CreateHomingSlowStepIntervalPayload))]
     [XmlInclude(typeof(CreateHomingSearchDistancePayload))]
     [XmlInclude(typeof(CreateHomingBackoffPayload))]
+    [XmlInclude(typeof(CreateResetStatusPayload))]
     [XmlInclude(typeof(CreateTimestampedEnableDriverPayload))]
     [XmlInclude(typeof(CreateTimestampedDisableDriverPayload))]
     [XmlInclude(typeof(CreateTimestampedEnableEncodersPayload))]
@@ -12528,6 +12665,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(CreateTimestampedHomingSlowStepIntervalPayload))]
     [XmlInclude(typeof(CreateTimestampedHomingSearchDistancePayload))]
     [XmlInclude(typeof(CreateTimestampedHomingBackoffPayload))]
+    [XmlInclude(typeof(CreateTimestampedResetStatusPayload))]
     [Description("Creates standard messages for the StepperDriver device.")]
     public partial class CreateMessage : CreateMessageBuilder, INamedElement, ICustomTypeDescriptor
     {
@@ -19165,6 +19303,99 @@ namespace Harp.StepperDriver
     }
 
     /// <summary>
+    /// Represents an operator that creates ResetStatus register messages. Why the device last started,
+    /// kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets
+    /// within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the
+    /// drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again.
+    /// Positions and homing are lost in any reset, so re-home after one.
+    /// </summary>
+    [DisplayName("ResetStatusPayload")]
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    public partial class CreateResetStatusPayload : IRegisterPayload
+    {
+        Type IRegisterPayload.RegisterType => typeof(ResetStatus);
+
+        /// <summary>
+        /// Gets or sets the value of the Cause payload member. 0 power-on or external reset, 1 requested
+        /// reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a
+        /// core time slot overran).
+        /// </summary>
+        [Description("0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran).")]
+        public byte Cause { get; set; }
+
+        /// <summary>
+        /// Gets or sets the value of the FaultCount payload member. Watchdog and halt resets since power-on
+        /// (saturates at 255).
+        /// </summary>
+        [Description("Watchdog and halt resets since power-on (saturates at 255).")]
+        public byte FaultCount { get; set; }
+
+        /// <summary>
+        /// Gets or sets the value of the Stage payload member. Where the firmware last was before the reset
+        /// (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner
+        /// tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler.
+        /// </summary>
+        [Description("Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler.")]
+        public byte Stage { get; set; }
+
+        /// <summary>
+        /// Gets or sets the value of the Register payload member. Address of the last register read or
+        /// written before the reset (0 after a power-on or external reset).
+        /// </summary>
+        [Description("Address of the last register read or written before the reset (0 after a power-on or external reset).")]
+        public byte Register { get; set; }
+
+        /// <summary>
+        /// Creates a message payload for the ResetStatus register.
+        /// </summary>
+        /// <returns>The created message payload value.</returns>
+        public ResetStatusPayload GetPayload()
+        {
+            ResetStatusPayload value;
+            value.Cause = Cause;
+            value.FaultCount = FaultCount;
+            value.Stage = Stage;
+            value.Register = Register;
+            return value;
+        }
+
+        /// <summary>
+        /// Creates a message for the ResetStatus register.
+        /// </summary>
+        /// <param name="messageType">Specifies the type of the created message.</param>
+        /// <returns>A new message for the ResetStatus register.</returns>
+        public HarpMessage GetMessage(MessageType messageType)
+        {
+            return Harp.StepperDriver.ResetStatus.FromPayload(messageType, GetPayload());
+        }
+    }
+
+    /// <summary>
+    /// Represents an operator that creates timestamped ResetStatus register messages. Why the device
+    /// last started, kept across resets. The firmware is watched by a watchdog: if it stops running,
+    /// the board resets within milliseconds and every motor stops. After a watchdog or halt reset
+    /// (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes
+    /// EnableDriver again. Positions and homing are lost in any reset, so re-home after one.
+    /// </summary>
+    [DisplayName("TimestampedResetStatusPayload")]
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    public partial class CreateTimestampedResetStatusPayload : CreateResetStatusPayload, ITimestampedRegister
+    {
+        Type ITimestampedRegister.RegisterType => typeof(ResetStatus);
+
+        /// <summary>
+        /// Creates a timestamped message for the ResetStatus register.
+        /// </summary>
+        /// <param name="timestamp">The timestamp of the message, in seconds.</param>
+        /// <param name="messageType">Specifies the type of the created message.</param>
+        /// <returns>A new timestamped message for the ResetStatus register.</returns>
+        public HarpMessage GetMessage(double timestamp, MessageType messageType)
+        {
+            return Harp.StepperDriver.ResetStatus.FromPayload(timestamp, messageType, GetPayload());
+        }
+    }
+
+    /// <summary>
     /// Represents the MotorStopped payload.
     /// </summary>
     public struct MotorStoppedPayload
@@ -20032,6 +20263,75 @@ namespace Harp.StepperDriver
                 "Motor1 = " + Motor1 + ", " +
                 "Motor2 = " + Motor2 + ", " +
                 "Motor3 = " + Motor3 + " " +
+            "}";
+        }
+    }
+
+    /// <summary>
+    /// Represents the ResetStatus payload.
+    /// </summary>
+    public struct ResetStatusPayload
+    {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ResetStatusPayload"/> structure.
+        /// </summary>
+        /// <param name="cause">0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran).</param>
+        /// <param name="faultCount">Watchdog and halt resets since power-on (saturates at 255).</param>
+        /// <param name="stage">Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler.</param>
+        /// <param name="register">Address of the last register read or written before the reset (0 after a power-on or external reset).</param>
+        public ResetStatusPayload(
+            byte cause,
+            byte faultCount,
+            byte stage,
+            byte register)
+        {
+            Cause = cause;
+            FaultCount = faultCount;
+            Stage = stage;
+            Register = register;
+        }
+
+        /// <summary>
+        /// 0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2
+        /// watchdog timeout (the firmware hung), 3 halt (a core time slot overran).
+        /// </summary>
+        [Description("0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran).")]
+        public byte Cause;
+
+        /// <summary>
+        /// Watchdog and halt resets since power-on (saturates at 255).
+        /// </summary>
+        [Description("Watchdog and halt resets since power-on (saturates at 255).")]
+        public byte FaultCount;
+
+        /// <summary>
+        /// Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot
+        /// start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler,
+        /// 7 core code after a register handler.
+        /// </summary>
+        [Description("Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler.")]
+        public byte Stage;
+
+        /// <summary>
+        /// Address of the last register read or written before the reset (0 after a power-on or external
+        /// reset).
+        /// </summary>
+        [Description("Address of the last register read or written before the reset (0 after a power-on or external reset).")]
+        public byte Register;
+
+        /// <summary>
+        /// Returns a <see cref="string"/> that represents the ResetStatus payload.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="string"/> that represents the ResetStatus payload.
+        /// </returns>
+        public override string ToString()
+        {
+            return "ResetStatusPayload { " +
+                "Cause = " + Cause + ", " +
+                "FaultCount = " + FaultCount + ", " +
+                "Stage = " + Stage + ", " +
+                "Register = " + Register + " " +
             "}";
         }
     }

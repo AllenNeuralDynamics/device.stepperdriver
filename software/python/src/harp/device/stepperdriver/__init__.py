@@ -108,6 +108,7 @@ __all__ = [
     "HomingSlowStepIntervalPayload",
     "HomingSearchDistancePayload",
     "HomingBackoffPayload",
+    "ResetStatusPayload",
     "EnableDriver",
     "DisableDriver",
     "EnableEncoders",
@@ -210,6 +211,7 @@ __all__ = [
     "HomingSlowStepInterval",
     "HomingSearchDistance",
     "HomingBackoff",
+    "ResetStatus",
     "REGISTER_MAP",
 ]
 
@@ -880,6 +882,22 @@ class HomingBackoffPayload(StructPayload[np.uint16], length=4):
 
     motor3: np.uint16 = Field(IdentityConverter(np.uint16), offset=3)
     """Backoff of motor 3, in pulses."""
+
+
+class ResetStatusPayload(StructPayload[np.uint8], length=4):
+    """Represents the ResetStatus payload."""
+
+    cause: np.uint8 = Field(IdentityConverter(np.uint8))
+    """0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran)."""
+
+    fault_count: np.uint8 = Field(IdentityConverter(np.uint8), offset=1)
+    """Watchdog and halt resets since power-on (saturates at 255)."""
+
+    stage: np.uint8 = Field(IdentityConverter(np.uint8), offset=2)
+    """Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler."""
+
+    register: np.uint8 = Field(IdentityConverter(np.uint8), offset=3)
+    """Address of the last register read or written before the reset (0 after a power-on or external reset)."""
 
 
 class EnableDriver(RegisterBase[StepperMotors]):
@@ -1740,6 +1758,14 @@ class HomingBackoff(RegisterBase[HomingBackoffPayload]):
     payload_class = HomingBackoffPayload
 
 
+class ResetStatus(RegisterBase[ResetStatusPayload]):
+    """Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one."""
+
+    address: ClassVar[int] = 152
+    payload_type: ClassVar[PayloadType] = PayloadType.U8
+    payload_class = ResetStatusPayload
+
+
 REGISTER_MAP: dict[int, type[RegisterBase[Any]]] = {
     **_CORE_REGISTER_MAP,
     32: EnableDriver,
@@ -1862,4 +1888,5 @@ REGISTER_MAP: dict[int, type[RegisterBase[Any]]] = {
     149: HomingSlowStepInterval,
     150: HomingSearchDistance,
     151: HomingBackoff,
+    152: ResetStatus,
 }

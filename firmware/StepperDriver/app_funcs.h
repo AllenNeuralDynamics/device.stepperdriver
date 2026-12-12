@@ -140,6 +140,7 @@ void app_read_REG_HOMING_STEP_INTERVAL(void);
 void app_read_REG_HOMING_SLOW_STEP_INTERVAL(void);
 void app_read_REG_HOMING_SEARCH_DISTANCE(void);
 void app_read_REG_HOMING_BACKOFF(void);
+void app_read_REG_RESET_STATUS(void);
 
 bool app_write_REG_ENABLE_DRIVER(void *a);
 bool app_write_REG_DISABLE_DRIVER(void *a);
@@ -261,6 +262,7 @@ bool app_write_REG_HOMING_STEP_INTERVAL(void *a);
 bool app_write_REG_HOMING_SLOW_STEP_INTERVAL(void *a);
 bool app_write_REG_HOMING_SEARCH_DISTANCE(void *a);
 bool app_write_REG_HOMING_BACKOFF(void *a);
+bool app_write_REG_RESET_STATUS(void *a);
 
 
 #endif /* _APP_FUNCTIONS_H_ */

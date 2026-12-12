@@ -16,6 +16,7 @@
 #include "stepper_control.h"
 #include "homing.h"
 #include "interlock.h"
+#include "watchdog.h"
 
 #ifndef HW_VERSION_H
 #define HW_VERSION_H 1
@@ -49,6 +50,9 @@ void hwbp_app_initialize(void)
     uint8_t fwH = 1;
     uint8_t fwL = 0;
     uint8_t ass = 0;
+
+    /* Why did the board start? Before the core, so the restored registers can use it */
+    wd_boot();
     
    	/* Start core */
     core_func_start_core(
@@ -89,6 +93,10 @@ void core_callback_catastrophic_error_detected(void)
 	clr_LED_M2;
 	clr_LED_M3;
 	set_LED_POWER;
+	
+	/* The watchdog resets the board one period from now (ResetStatus Cause 3);
+	   the blinking lasts until then */
+	wd_note_halt();
 	
 	/* Blink State LED forever in case of catastrophic error */
 	while(1)
@@ -289,6 +297,7 @@ static void prof_start_slot(void);
 #endif
 void core_callback_t_before_exec(void)
 {
+	wd_stage(WD_STAGE_BEFORE_EXEC);
 #ifdef MOTION_PROFILE_1MS
 	prof_start_slot();
 #endif
@@ -383,6 +392,7 @@ static void prof_slot_end(void);
 #endif
 void core_callback_t_after_exec(void)
 {
+	wd_stage(WD_STAGE_AFTER_EXEC);
 	if (app_regs.REG_ACCUMULATED_STEPS_SAMPLING_RATE != GM_ACCUMULATED_STEPS_SAMPLING_RATE_CONFIG_DISABLED)
 	{	
 		if (steps_event_due())
@@ -530,8 +540,13 @@ static void prof_slot_end(void)
 #endif
 
 void core_callback_t_500us(void) {}
+#ifdef MOTION_PROFILE_1MS
+/* Fire drill (Reserved16, app_funcs.c): spin here after the planner */
+volatile uint8_t wd_drill_spin_1ms;
+#endif
 void core_callback_t_1ms(void)
 {
+	wd_stage(WD_STAGE_T1MS);
 #ifdef MOTION_PROFILE_1MS
 	prof_start_1ms();
 #endif
@@ -566,11 +581,18 @@ void core_callback_t_1ms(void)
 	}
 
 	/* Homing state machines start their next legs, then the planner runs */
+	wd_stage(WD_STAGE_HOMING);
 	homing_tick_1ms();
+	wd_stage(WD_STAGE_PLANNER);
 	motion_tick_1ms();
 #ifdef MOTION_PROFILE_1MS
 	prof_end_1ms();
+	if (wd_drill_spin_1ms) while (1);   /* interrupts stay on: the step interrupts keep running */
+	wd_feed_gap_sample();
 #endif
+	/* The only feed while running: if the slot interrupt stops reaching here,
+	   the watchdog resets the board and the step timers stop */
+	wd_feed();
 }
 
 /************************************************************************/
@@ -605,7 +627,10 @@ bool core_read_app_register(uint8_t add, uint8_t type)
 		return false;
 	
 	/* Receive data */
+	wd_register(add);
+	wd_stage(WD_STAGE_REGISTER);
 	((void (*)(void))pgm_read_word(&app_func_rd_pointer[add-APP_REGS_ADD_MIN]))();
+	wd_stage(WD_STAGE_CORE);
 
 	/* Return success */
 	return true;
@@ -629,5 +654,9 @@ bool core_write_app_register(uint8_t add, uint8_t type, uint8_t * content, uint1
 		return false;
 
 	/* Process data and return false if write is not allowed or contains errors */
-	return ((bool (*)(void*))pgm_read_word(&app_func_wr_pointer[add-APP_REGS_ADD_MIN]))(content);
+	wd_register(add);
+	wd_stage(WD_STAGE_REGISTER);
+	bool ok = ((bool (*)(void*))pgm_read_word(&app_func_wr_pointer[add-APP_REGS_ADD_MIN]))(content);
+	wd_stage(WD_STAGE_CORE);
+	return ok;
 }

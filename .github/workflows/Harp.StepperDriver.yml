@@ -151,6 +151,12 @@ jobs:
         id: build
         run: make all HW=${{matrix.hardware-target}}
 
+      # ANd: the profiling build (slot timing, watchdog fire drill) must build too; it is never released.
+      # Both builds run check_watchdog.sh after linking: the enable and the two feeds are in the image.
+      - name: Build firmware (profiling)
+        working-directory: firmware/StepperDriver
+        run: make all HW=${{matrix.hardware-target}} PROFILE=1
+
       # ----------------------------------------------------------------------- Collect artifacts
       - name: Collect Firmware binaries
         uses: actions/upload-artifact@v7

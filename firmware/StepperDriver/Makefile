@@ -4,6 +4,8 @@
 #
 #   make [HW=1.1]     build  -> build/StepperDriver.hex and the Harp-named release copy
 #                     (build/StepperDriver-fw<x.y>-harp<core>-hw<x.y>-ass<n>.hex), print sizes
+#   make PROFILE=1    the profiling build (-DMOTION_PROFILE_1MS: slot timing in Reserved8..16,
+#                     watchdog fire drill on Reserved16) in build-profile/; never release it
 #   make test         run the host-side unit tests in ../tests (needs clang or gcc)
 #   make flash PORT=/dev/tty.usbserial-XXXX   flash with Harp Toolkit over USB
 #   make clean        delete the build outputs (explicit list, no wildcards)
@@ -21,11 +23,11 @@ SIZE     ?= avr-size
 MCU       = atxmega128a1u
 F_CPU     = 32000000UL
 TARGET    = StepperDriver
-BUILD     = build
+BUILD     = $(if $(PROFILE),build-profile,build)
 CORELIB   = ATxmega128A1U-1.15
 
 SRCS = app.c app_funcs.c app_ios_and_regs.c homing.c i2c.c interrupts.c main.c motion.c \
-       quick_movement.c regs_reset_and_init.c stepper_control.c
+       quick_movement.c regs_reset_and_init.c stepper_control.c watchdog.c
 OBJS = $(SRCS:%.c=$(BUILD)/%.o)
 DEPS = $(OBJS:.o=.d)
 
@@ -35,6 +37,10 @@ CFLAGS  = -mmcu=$(MCU) -DF_CPU=$(F_CPU) -Os -g2 -std=gnu99 -Wall \
           -funsigned-char -funsigned-bitfields -fpack-struct -fshort-enums \
           -mrelax -MMD -MP -I. -Icore
 LDFLAGS = -mmcu=$(MCU) -mrelax -Lcore -l$(CORELIB) -lm
+# The core's reset and EEPROM byte write go through watchdog.c (reset intent, and
+# feeding the watchdog through a register save). Keep in step with StepperDriver.cproj.
+LDFLAGS += -Wl,--wrap=wdt_reset_device -Wl,--wrap=eeprom_wr_byte
+CFLAGS  += $(if $(PROFILE),-DMOTION_PROFILE_1MS)
 
 ELF = $(BUILD)/$(TARGET).elf
 HEX = $(BUILD)/$(TARGET).hex
@@ -72,8 +78,9 @@ $(BUILD):
 $(BUILD)/%.o: %.c | $(BUILD)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(ELF): $(OBJS) core/lib$(CORELIB).a
+$(ELF): $(OBJS) core/lib$(CORELIB).a check_watchdog.sh
 	$(CC) -o $@ $(OBJS) $(LDFLAGS)
+	sh check_watchdog.sh $(OBJDUMP) $@ || { rm -f $@; exit 1; }
 
 $(HEX): $(ELF)
 	$(OBJCOPY) -O ihex -R .eeprom $< $@

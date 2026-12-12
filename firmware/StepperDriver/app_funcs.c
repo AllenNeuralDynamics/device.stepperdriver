@@ -7,6 +7,12 @@
 #include "quick_movement.h"
 #include "homing.h"
 #include "interlock.h"
+#include "watchdog.h"
+#include <avr/interrupt.h>
+#ifndef F_CPU
+#define F_CPU 32000000UL
+#endif
+#include <util/delay.h>
 #include <avr/pgmspace.h>
 
 #define PERIOD_LIMIT 10      /* us between pulses; 100k pulses/s */
@@ -209,7 +215,8 @@ void (* const app_func_rd_pointer[])(void) PROGMEM = {
 	&app_read_REG_HOMING_STEP_INTERVAL,
 	&app_read_REG_HOMING_SLOW_STEP_INTERVAL,
 	&app_read_REG_HOMING_SEARCH_DISTANCE,
-	&app_read_REG_HOMING_BACKOFF
+	&app_read_REG_HOMING_BACKOFF,
+	&app_read_REG_RESET_STATUS
 };
 
 bool (* const app_func_wr_pointer[])(void*) PROGMEM = {
@@ -332,7 +339,8 @@ bool (* const app_func_wr_pointer[])(void*) PROGMEM = {
 	&app_write_REG_HOMING_STEP_INTERVAL,
 	&app_write_REG_HOMING_SLOW_STEP_INTERVAL,
 	&app_write_REG_HOMING_SEARCH_DISTANCE,
-	&app_write_REG_HOMING_BACKOFF
+	&app_write_REG_HOMING_BACKOFF,
+	&app_write_REG_RESET_STATUS
 };
 
 
@@ -2266,11 +2274,19 @@ void app_read_REG_RESERVED12(void) { app_regs.REG_RESERVED12 = prof_margin_min; 
 void app_read_REG_RESERVED13(void) { app_regs.REG_RESERVED13 = prof_margin_ovf_min; prof_margin_ovf_min = 0xFFFF; }
 void app_read_REG_RESERVED14(void) { app_regs.REG_RESERVED14 = prof_late; prof_late = 0; }
 void app_read_REG_RESERVED15(void) { app_regs.REG_RESERVED15 = prof_ovf_slots; prof_ovf_slots = 0; }
-/* Reserved16 (U8): longest command slot since the last read, in 4 us units (16 ticks of 0.25 us). */
 extern volatile uint16_t prof_cmd_slot_max;
-void app_read_REG_RESERVED16(void) { uint16_t t = (uint16_t)((prof_cmd_slot_max + 15u) / 16u); app_regs.REG_RESERVED16 = t > 255 ? 255 : (uint8_t)t; prof_cmd_slot_max = 0; }
+/* Reserved16 (U8): longest command slot since the last read, in 4 us units (16 ticks of 0.25 us).
+   After a write of WD_DRILL_FEED_GAP (16), the next read reports instead the longest
+   interval between watchdog feeds since the last such read, in TCC1 ticks (32 us). */
+static uint8_t r16_feed_gap;
+void app_read_REG_RESERVED16(void)
+{
+	if (r16_feed_gap) { r16_feed_gap = 0; app_regs.REG_RESERVED16 = wd_take_feed_gap_max(); return; }
+	uint16_t t = (uint16_t)((prof_cmd_slot_max + 15u) / 16u); app_regs.REG_RESERVED16 = t > 255 ? 255 : (uint8_t)t; prof_cmd_slot_max = 0;
+}
 #else
-void app_read_REG_RESERVED8(void) {}
+/* Release build: Reserved8 reads the RST.STATUS flags seen at boot (watchdog.c) */
+void app_read_REG_RESERVED8(void) { app_regs.REG_RESERVED8 = wd_reset_flags(); }
 #endif
 bool app_write_REG_RESERVED8(void *a)
 {
@@ -2391,11 +2407,31 @@ bool app_write_REG_RESERVED15(void *a)
 /************************************************************************/
 #ifndef MOTION_PROFILE_1MS
 void app_read_REG_RESERVED16(void) {}
+#else
+/* Watchdog fire drill, profiling build only: a write of one of these hangs the
+   firmware on purpose (the board then resets; see ResetStatus). */
+#define WD_DRILL_IRQ_OFF   1   /* interrupts off, spin */
+#define WD_DRILL_SPIN_1MS  2   /* spin in the 1 ms callback after the planner, interrupts on */
+#define WD_DRILL_OVERRUN   3   /* overrun this slot and return: the core's halt path */
+#define WD_DRILL_SPIN_REG  4   /* spin in this handler, interrupts on */
+#define WD_DRILL_FEED_GAP  0x10   /* not a hang: the next Reserved16 read is the feed gap */
+extern volatile uint8_t wd_drill_spin_1ms;
 #endif
 bool app_write_REG_RESERVED16(void *a)
 {
 	uint8_t reg = *((uint8_t*)a);
 
+#ifdef MOTION_PROFILE_1MS
+	switch (reg)
+	{
+		case WD_DRILL_IRQ_OFF:  cli(); while (1); break;
+		case WD_DRILL_SPIN_1MS: wd_drill_spin_1ms = 1; break;
+		case WD_DRILL_OVERRUN:  _delay_us(1000); break;
+		case WD_DRILL_SPIN_REG: while (1); break;
+		case WD_DRILL_FEED_GAP: r16_feed_gap = 1; return true;
+		default: break;
+	}
+#endif
 	app_regs.REG_RESERVED16 = reg;
 	return true;
 }
@@ -2842,4 +2878,20 @@ bool app_write_REG_HOMING_BACKOFF(void *a)
 
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++) app_regs.REG_HOMING_BACKOFF[i] = reg[i];
 	return true;
+}
+
+/************************************************************************/
+/* REG_RESET_STATUS                                                     */
+/************************************************************************/
+void app_read_REG_RESET_STATUS(void)
+{
+	app_regs.REG_RESET_STATUS[0] = wd_cause();
+	app_regs.REG_RESET_STATUS[1] = wd_fault_count();
+	app_regs.REG_RESET_STATUS[2] = wd_reported_stage();
+	app_regs.REG_RESET_STATUS[3] = wd_reported_register();
+}
+
+bool app_write_REG_RESET_STATUS(void *a)
+{
+	return false;   /* read-only */
 }
