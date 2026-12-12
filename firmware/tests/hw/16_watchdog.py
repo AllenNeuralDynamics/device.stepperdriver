@@ -147,10 +147,14 @@ def coast(dev, motor: int, before: int, allowed: int, failures: list) -> None:
     dev.write(getattr(sd, f"{M}MaximumRunCurrent"), 0.2); time.sleep(0.002)
     dev.write(getattr(sd, f"{M}StepInterval"), 500); time.sleep(0.002)
     dev.write(getattr(sd, f"{M}MaximumStepInterval"), 500); time.sleep(0.002)
+    # Travel limits restored from EEPROM would stop the move short: the position restarts at 0
+    dev.write(getattr(sd, f"{M}MinPosition"), 0); time.sleep(0.002)
+    dev.write(getattr(sd, f"{M}MaxPosition"), 0); time.sleep(0.002)
     dev.write(sd.EnableDigitalInputs, 1 << motor); time.sleep(0.002)
     # Rig endstops: line high when triggered = DigitalInputState falling (see InputOpModeConfig)
     dev.write(getattr(sd, f"Input{motor}OpMode"), 0x20 + motor); time.sleep(0.002)
     limit = before + 2 * allowed + 400
+    start = [int(v) for v in dev.read(sd.AccumulatedSteps).payload.payload_array][motor]   # restored from EEPROM if saved
     dev.write(getattr(sd, f"{M}MoveRelative"), -limit)
     t0 = time.time()
     last, still = None, 0
@@ -161,12 +165,12 @@ def coast(dev, motor: int, before: int, allowed: int, failures: list) -> None:
         last = p
         if still >= 3:
             break
-    travelled = -last
-    hit = travelled < limit
+    travelled = start - last
+    hit = 0 < travelled < limit
     check(hit, f"endstop found after {travelled} pulses (move limit {limit})", failures)
     if hit:
         c = travelled - before
-        check(c <= allowed, f"coast {c} pulses past the last position read ({before}); allowed {allowed}", failures)
+        check(-50 <= c <= allowed, f"coast {c} pulses past the last position read ({before}); allowed {allowed}", failures)
     print("  re-home before any further motion: uv run 11_home_rig.py --port ...")
 
 
