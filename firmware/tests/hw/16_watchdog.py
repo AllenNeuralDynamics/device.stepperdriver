@@ -18,7 +18,7 @@ firmware reset in each way it can, and checks what the board reports afterwards.
   drill MODE        profiling build only: hang the firmware on purpose (1 interrupts off,
                     2 spin in the 1 ms callback, 3 overrun one slot, 4 spin in a register
                     handler). With --jog-us the motor (--motor, homed, mid-travel) jogs
-                    first at --current. Checks: the board answers within 1 s, Cause 2 (3 for
+                    first at --current. Checks: the board answers within 10 s (the bootloader waits ~5.5 s), Cause 2 (3 for
                     mode 3), count up by 1, EnableDriver off and still off after the 250 ms
                     debounce. With --coast it then measures how far the stage coasted
                     (a slow move back to the endstop; re-home afterwards)
@@ -258,11 +258,11 @@ def main() -> None:
         raw_write(dev, RESERVED16, 0x01, bytes([a.mode]))
         time.sleep(0.02)
         dev.close()
-        dev, _ = connect(a.port, timeout_s=10.0)
+        dev, _ = connect(a.port, timeout_s=20.0)
         dt = time.perf_counter() - t0
         s = status(dev); show(s, "after:  ")
         want = 3 if a.mode == 3 else 2
-        check(dt <= 1.0, f"answered {dt * 1e3:.0f} ms after the hang (limit 1000 ms)", failures)
+        check(dt <= 10.0, f"answered {dt * 1e3:.0f} ms after the hang (limit 10 s: the bootloader waits ~5.5 s)", failures)
         check(s["cause"] == want, f"cause {want} ({CAUSES[want]})", failures)
         check(s["count"] == min(before["count"] + 1, 255), f"fault count {before['count']} -> {s['count']}", failures)
         if a.mode in (2, 4):
