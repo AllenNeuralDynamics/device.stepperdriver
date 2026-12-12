@@ -6,6 +6,11 @@
  * core_callback_t_1ms, so a wedge at LOW level or above, or interrupts left off,
  * resets the MCU within one watchdog period; the reset stops the step timers.
  *
+ * main arms it with a long period (WD_PERIOD_BOOT): the core starts TCC1 before
+ * core_callback_initialize_hardware, which takes over 500 ms, so the first slot
+ * interrupt waits for TCC1 to wrap, up to 1 s after interrupts are enabled. The
+ * first core_callback_t_1ms sets the running period (wd_settle).
+ *
  * A record in .noinit RAM survives the reset. hwbp_app_initialize evaluates it
  * (wd_boot) before the core starts, and the ResetStatus register reports it:
  * why the board last started, how many fault resets it has had since power-on,
@@ -36,8 +41,11 @@
 #define WD_STAGE_CORE         7   /* back in the core after a register handler */
 
 /* Watchdog period while running. The overtravel after a hang scales with it
- * (WATCHDOG_PLAN.md); the core's PER_WDT_xx values. */
+ * (WATCHDOG_PLAN.md). */
 #define WD_PERIOD          WDT_PER_32CLK_gc
+/* Period from main to the first slot: longer than one TCC1 period (1 s) at the
+ * oscillator's worst tolerance. */
+#define WD_PERIOD_BOOT     WDT_PER_2KCLK_gc
 /* Period while the core writes EEPROM: longer than one byte write. */
 #define WD_PERIOD_EEPROM   WDT_PER_256CLK_gc   /* the core's PER_WDT_250ms names a constant the device header lacks */
 
@@ -56,8 +64,13 @@ extern wd_record_t wd_record;
 
 /* Evaluate the record and the reset flags. First thing in hwbp_app_initialize. */
 void wd_boot(void);
-/* Enable the watchdog. In main, after hwbp_app_initialize, before interrupts. */
+/* Enable the watchdog (WD_PERIOD_BOOT). In main, after hwbp_app_initialize,
+ * before interrupts. */
 void wd_arm(void);
+/* Set the running period once: called every ms from core_callback_t_1ms, before
+ * the feed. Never waits: while a watchdog write is still synchronising (a few ms)
+ * it tries again the next ms. */
+void wd_settle(void);
 /* The core's halt path is about to blink until the watchdog resets the board. */
 void wd_note_halt(void);
 

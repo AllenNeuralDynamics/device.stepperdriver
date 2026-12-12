@@ -15,6 +15,7 @@ static uint8_t boot_flags;
 static uint8_t boot_stage;
 static uint8_t boot_register;
 static uint8_t armed;
+static uint8_t settled;
 static uint8_t eeprom_safe;
 
 static uint8_t record_check(void)
@@ -90,8 +91,16 @@ static void set_period(uint8_t per)
 
 void wd_arm(void)
 {
-	set_period(WD_PERIOD);   /* enabling starts the count from zero: no feed needed */
+	set_period(WD_PERIOD_BOOT);   /* enabling starts the count from zero: no feed needed */
 	armed = 1;
+}
+
+void wd_settle(void)
+{
+	if (settled) return;
+	if (WDT.STATUS & WDT_SYNCBUSY_bm) return;   /* never wait inside the slot */
+	wdt_enable(WD_PERIOD);
+	settled = 1;
 }
 
 void wd_note_halt(void)
@@ -141,6 +150,7 @@ void __wrap_eeprom_wr_byte(uint16_t addr, uint8_t byte)
 			clr_DRIVE_ENABLE_M2;
 			clr_DRIVE_ENABLE_M3;
 			set_period(WD_PERIOD_EEPROM);
+			settled = 1;   /* keep the long period until the reset that follows */
 		}
 		wd_feed();
 	}

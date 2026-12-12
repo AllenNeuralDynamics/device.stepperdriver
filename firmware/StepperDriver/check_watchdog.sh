@@ -2,7 +2,8 @@
 # Check a linked image for the watchdog wiring (WATCHDOG_PLAN.md). The watchdog fails
 # silently: an image without its enable or its feed works normally until the day it is
 # needed. Run by `make` after every link; usage: check_watchdog.sh <objdump> <elf>
-#   - main calls wd_arm, and wd_arm calls wdt_enable
+#   - main calls wd_arm, and wd_arm calls wdt_enable (the long start-up period)
+#   - core_callback_t_1ms calls wd_settle, and wd_settle calls wdt_enable (the running period)
 #   - wdr appears exactly twice: in core_callback_t_1ms and in __wrap_eeprom_wr_byte
 #   - the core reaches eeprom_wr_byte and wdt_reset_device only through the wrappers
 set -e
@@ -22,6 +23,8 @@ calls() {  # calls <caller> <callee>: number of calls from caller to callee
 
 [ "$(calls main wd_arm)" -ge 1 ]        || fail "main does not call wd_arm"
 [ "$(calls wd_arm wdt_enable)" -ge 1 ]  || fail "wd_arm does not call wdt_enable"
+[ "$(calls core_callback_t_1ms wd_settle)" -ge 1 ] || fail "core_callback_t_1ms does not call wd_settle"
+[ "$(calls wd_settle wdt_enable)" -ge 1 ] || fail "wd_settle does not call wdt_enable"
 
 WDR=$(echo "$DIS" | awk '/^[0-9a-f]+ <.*>:$/ { fn = $2 } /\twdr/ { print fn }' | sort | tr '\n' ' ')
 [ "$WDR" = "<__wrap_eeprom_wr_byte>: <core_callback_t_1ms>: " ] \
