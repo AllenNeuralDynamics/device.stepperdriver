@@ -89,8 +89,12 @@ def rd(dev, reg) -> int:
 def status(dev) -> dict:
     p = dev.read(sd.ResetStatus).payload
     s = {"cause": int(p.cause), "count": int(p.fault_count), "stage": int(p.stage), "reg": int(p.register)}
-    s["profiling"] = rd(dev, R10) != 0      # 2000 ticks per slot in the profiling build
-    s["flags"] = None if s["profiling"] else rd(dev, R8)
+    # Profiling build: Reserved10 is 2000 (ticks per slot) and Reserved8 the longest 1 ms callback
+    # (>= 120 ticks even idle). Release build: Reserved8 is the RST.STATUS flags (<= 0x7F); its
+    # Reserved10 is a stored value, which a register save made in the profiling build sets to 2000.
+    r8 = rd(dev, R8)
+    s["profiling"] = rd(dev, R10) == 2000 and r8 > 0x7F
+    s["flags"] = None if s["profiling"] else r8
     return s
 
 
