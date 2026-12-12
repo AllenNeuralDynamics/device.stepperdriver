@@ -12229,11 +12229,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods for manipulating ResetStatus register messages. Why the device last started,
     /// kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets
-    /// within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the
-    /// drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again.
-    /// Positions and homing are lost in any reset, so re-home after one.
+    /// within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause
+    /// 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes
+    /// EnableDriver again. Positions and homing are lost in any reset, so re-home after one.
     /// </summary>
-    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
     public partial class ResetStatus
     {
         /// <summary>
@@ -12327,12 +12327,13 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods that return the timestamped payload of ResetStatus register messages. Why the
     /// device last started, kept across resets. The firmware is watched by a watchdog: if it stops
-    /// running, the board resets within milliseconds and every motor stops. After a watchdog or halt
-    /// reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes
-    /// EnableDriver again. Positions and homing are lost in any reset, so re-home after one.
+    /// running, the board resets within milliseconds and every motor stops. After a watchdog, halt or
+    /// motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until
+    /// the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after
+    /// one.
     /// </summary>
     /// <seealso cref="ResetStatus"/>
-    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
     public partial class TimestampedResetStatus : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(ResetStatus);
@@ -19305,12 +19306,12 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates ResetStatus register messages. Why the device last started,
     /// kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets
-    /// within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the
-    /// drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again.
-    /// Positions and homing are lost in any reset, so re-home after one.
+    /// within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause
+    /// 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes
+    /// EnableDriver again. Positions and homing are lost in any reset, so re-home after one.
     /// </summary>
     [DisplayName("ResetStatusPayload")]
-    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
     public partial class CreateResetStatusPayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(ResetStatus);
@@ -19318,24 +19319,27 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Gets or sets the value of the Cause payload member. 0 power-on or external reset, 1 requested
         /// reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a
-        /// core time slot overran).
+        /// core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse
+        /// count; the firmware stopped every motor and reset).
         /// </summary>
-        [Description("0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran).")]
+        [Description("0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse count; the firmware stopped every motor and reset).")]
         public byte Cause { get; set; }
 
         /// <summary>
-        /// Gets or sets the value of the FaultCount payload member. Watchdog and halt resets since power-on
-        /// (saturates at 255).
+        /// Gets or sets the value of the FaultCount payload member. Watchdog, halt and motion-check resets
+        /// since power-on (saturates at 255).
         /// </summary>
-        [Description("Watchdog and halt resets since power-on (saturates at 255).")]
+        [Description("Watchdog, halt and motion-check resets since power-on (saturates at 255).")]
         public byte FaultCount { get; set; }
 
         /// <summary>
         /// Gets or sets the value of the Stage payload member. Where the firmware last was before the reset
         /// (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner
-        /// tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler.
+        /// tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a
+        /// motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no
+        /// move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit.
         /// </summary>
-        [Description("Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler.")]
+        [Description("Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit.")]
         public byte Stage { get; set; }
 
         /// <summary>
@@ -19373,12 +19377,13 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates timestamped ResetStatus register messages. Why the device
     /// last started, kept across resets. The firmware is watched by a watchdog: if it stops running,
-    /// the board resets within milliseconds and every motor stops. After a watchdog or halt reset
-    /// (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes
-    /// EnableDriver again. Positions and homing are lost in any reset, so re-home after one.
+    /// the board resets within milliseconds and every motor stops. After a watchdog, halt or
+    /// motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until
+    /// the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after
+    /// one.
     /// </summary>
     [DisplayName("TimestampedResetStatusPayload")]
-    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
     public partial class CreateTimestampedResetStatusPayload : CreateResetStatusPayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(ResetStatus);
@@ -20275,9 +20280,9 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Initializes a new instance of the <see cref="ResetStatusPayload"/> structure.
         /// </summary>
-        /// <param name="cause">0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran).</param>
-        /// <param name="faultCount">Watchdog and halt resets since power-on (saturates at 255).</param>
-        /// <param name="stage">Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler.</param>
+        /// <param name="cause">0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse count; the firmware stopped every motor and reset).</param>
+        /// <param name="faultCount">Watchdog, halt and motion-check resets since power-on (saturates at 255).</param>
+        /// <param name="stage">Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit.</param>
         /// <param name="register">Address of the last register read or written before the reset (0 after a power-on or external reset).</param>
         public ResetStatusPayload(
             byte cause,
@@ -20293,23 +20298,26 @@ namespace Harp.StepperDriver
 
         /// <summary>
         /// 0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2
-        /// watchdog timeout (the firmware hung), 3 halt (a core time slot overran).
+        /// watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step
+        /// timer was no longer controlled by its pulse count; the firmware stopped every motor and reset).
         /// </summary>
-        [Description("0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran).")]
+        [Description("0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse count; the firmware stopped every motor and reset).")]
         public byte Cause;
 
         /// <summary>
-        /// Watchdog and halt resets since power-on (saturates at 255).
+        /// Watchdog, halt and motion-check resets since power-on (saturates at 255).
         /// </summary>
-        [Description("Watchdog and halt resets since power-on (saturates at 255).")]
+        [Description("Watchdog, halt and motion-check resets since power-on (saturates at 255).")]
         public byte FaultCount;
 
         /// <summary>
         /// Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot
         /// start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler,
-        /// 7 core code after a register handler.
+        /// 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check +
+        /// motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse
+        /// counted for 40 ms, 4 past a travel limit.
         /// </summary>
-        [Description("Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler.")]
+        [Description("Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit.")]
         public byte Stage;
 
         /// <summary>

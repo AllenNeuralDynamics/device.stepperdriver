@@ -923,6 +923,84 @@ static void test_request_preempted(void)
 	}
 }
 
+/* Run n ms with motion_check after every planner tick; returns the first failure code. */
+static uint8_t run_checked(int n)
+{
+	for (int k = 0; k < n; k++) {
+		sim_run_ms(1);
+		uint8_t c = motion_check();
+		if (c) return c;
+	}
+	return 0;
+}
+
+static void test_motion_check(void)
+{
+	printf("motion consistency check\n");
+	/* normal use never trips it: moves, limits, jogs, reversals, stops, four axes */
+	reset_all();
+	uint8_t c = 0;
+	for (int i = 0; i < MOTION_MOTORS; i++) { motion_set_profile(i, 800.0f, 30000.0f, 1.0e6f); motion_set_limits(i, -20000, 20000); }
+	for (int i = 0; i < MOTION_MOTORS; i++) motion_request(i, (i & 1) ? -30000 : 30000);   /* into the limits */
+	c |= run_checked(2000);
+	for (int k = 0; k < 60 && !c; k++) {
+		for (int i = 0; i < MOTION_MOTORS; i++) motion_jog(i, 20000.0f, k & 1);
+		c |= run_checked(30);
+		for (int i = 0; i < MOTION_MOTORS; i++) motion_jog(i, 20000.0f, !(k & 1));   /* reversal */
+		c |= run_checked(30);
+		for (int i = 0; i < MOTION_MOTORS; i++) motion_jog_stop(i);
+		c |= run_checked(5);
+	}
+	for (int i = 0; i < MOTION_MOTORS; i++) { motion_request(i, 4000); }
+	c |= run_checked(3);
+	for (int i = 0; i < MOTION_MOTORS; i++) { motion_request(i, -1000); motion_request_stop(i); }
+	c |= run_checked(200);
+	for (int i = 0; i < MOTION_MOTORS; i++) { motion_set_profile_us(i, 16000, 16000, 1000); motion_request(i, 5); }   /* slowest pulses */
+	c |= run_checked(200);
+	CHECK(c == 0, "normal use tripped the check: 0x%02x", c);
+
+	/* the pulse count wraps (remaining cleared behind the planner's back) */
+	reset_all();
+	motion_set_profile(0, 800.0f, 30000.0f, 1.0e6f);
+	motion_request(0, 100000);
+	sim_run_ms(20);
+	motion[0].remaining = 0;
+	sim_advance(0.001);
+	c = motion_check();
+	CHECK(c == ((MOTION_CHECK_WRAPPED << 4) | 0), "wrapped count: 0x%02x", c);
+
+	/* a timer left running with no move */
+	reset_all();
+	motion_set_profile(2, 800.0f, 30000.0f, 1.0e6f);
+	motion_request(2, 100000);
+	sim_run_ms(20);
+	motion[2].running = 0;
+	c = motion_check();
+	CHECK(c == ((MOTION_CHECK_ORPHAN << 4) | 2), "orphan timer: 0x%02x", c);
+
+	/* the step interrupt stops counting: planner ticks without pulses */
+	reset_all();
+	motion_set_profile(1, 800.0f, 30000.0f, 1.0e6f);
+	motion_request(1, 100000);
+	sim_run_ms(20);
+	c = 0;
+	int ms = 0;
+	for (; ms < 100 && !c; ms++) { homing_tick_1ms(); motion_tick_1ms(); c = motion_check(); }
+	CHECK(c == ((MOTION_CHECK_STILL << 4) | 1) && ms == MOTION_CHECK_STILL_MS + 2, "no pulses: 0x%02x after %d ms", c, ms);
+
+	/* past a travel limit, still moving outward */
+	reset_all();
+	motion_set_profile(3, 800.0f, 30000.0f, 1.0e6f);
+	motion_set_limits(3, -5000, 5000);
+	motion_request(3, 4000);
+	sim_run_ms(20);
+	motion[3].start_pos += 6000;
+	c = motion_check();
+	CHECK(c == ((MOTION_CHECK_LIMIT << 4) | 3), "past the limit: 0x%02x", c);
+	sim_run_ms(1);   /* the planner itself trims the move and stops */
+	CHECK(motion_check() == 0, "after the planner's own stop: 0x%02x", motion_check());
+}
+
 int main(void)
 {
 	test_fast_helpers();
@@ -944,6 +1022,7 @@ int main(void)
 	test_homing_failures();
 	test_homing_limits_and_direction();
 	test_homing_concurrent();
+	test_motion_check();
 	printf("%d checks, %d failures\n", checks, failures);
 	return failures ? 1 : 0;
 }

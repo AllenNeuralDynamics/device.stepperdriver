@@ -31,6 +31,7 @@
 #define WD_CAUSE_REQUESTED  1   /* the core's reset: ResetDevice, or after a register save */
 #define WD_CAUSE_TIMEOUT    2   /* watchdog timeout: the firmware stopped running */
 #define WD_CAUSE_HALT       3   /* the core's halt path (a slot overran) */
+#define WD_CAUSE_MOTION     4   /* motion_check failed: Stage is 16 * check + motor */
 
 /* Breadcrumb stages (ResetStatus Stage) */
 #define WD_STAGE_BEFORE_EXEC  1   /* core_callback_t_before_exec */
@@ -79,6 +80,9 @@ void wd_arm(void);
 void wd_settle(void);
 /* The core's halt path is about to blink until the watchdog resets the board. */
 void wd_note_halt(void);
+/* motion_check failed (code: 16 * check + motor): stop the step timers, drivers
+ * off, record it and withhold the feed; the watchdog resets the board. */
+void wd_motion_fault(uint8_t code) __attribute__((noreturn));
 
 /* Values reported by ResetStatus, fixed at boot */
 uint8_t wd_cause(void);
@@ -91,7 +95,7 @@ uint8_t wd_reset_flags(void);
 static inline uint8_t wd_fault_reset(void)
 {
 	uint8_t c = wd_cause();
-	return c == WD_CAUSE_TIMEOUT || c == WD_CAUSE_HALT;
+	return c == WD_CAUSE_TIMEOUT || c == WD_CAUSE_HALT || c == WD_CAUSE_MOTION;
 }
 
 /* Breadcrumbs: a store each, cheap enough for every slot */

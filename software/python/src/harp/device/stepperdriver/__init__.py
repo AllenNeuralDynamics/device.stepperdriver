@@ -888,13 +888,13 @@ class ResetStatusPayload(StructPayload[np.uint8], length=4):
     """Represents the ResetStatus payload."""
 
     cause: np.uint8 = Field(IdentityConverter(np.uint8))
-    """0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran)."""
+    """0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse count; the firmware stopped every motor and reset)."""
 
     fault_count: np.uint8 = Field(IdentityConverter(np.uint8), offset=1)
-    """Watchdog and halt resets since power-on (saturates at 255)."""
+    """Watchdog, halt and motion-check resets since power-on (saturates at 255)."""
 
     stage: np.uint8 = Field(IdentityConverter(np.uint8), offset=2)
-    """Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler."""
+    """Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit."""
 
     register: np.uint8 = Field(IdentityConverter(np.uint8), offset=3)
     """Address of the last register read or written before the reset (0 after a power-on or external reset)."""
@@ -1759,7 +1759,7 @@ class HomingBackoff(RegisterBase[HomingBackoffPayload]):
 
 
 class ResetStatus(RegisterBase[ResetStatusPayload]):
-    """Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one."""
+    """Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one."""
 
     address: ClassVar[int] = 152
     payload_type: ClassVar[PayloadType] = PayloadType.U8

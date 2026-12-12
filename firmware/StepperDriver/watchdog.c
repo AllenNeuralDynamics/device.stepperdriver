@@ -5,6 +5,7 @@
 #include "cpu.h"
 #include "watchdog.h"
 #include "app_ios_and_regs.h"
+#include <avr/interrupt.h>
 
 #define WD_MAGIC 0x57D6u
 
@@ -14,9 +15,10 @@ wd_record_t wd_record __attribute__((section(".noinit")));
 static uint8_t boot_flags;
 static uint8_t boot_stage;
 static uint8_t boot_register;
-static uint8_t armed;
-static uint8_t settled;
-static uint8_t eeprom_safe;
+static uint8_t state;   /* WD_ARMED | WD_SETTLED | WD_EEPROM_SAFE */
+#define WD_ARMED        1
+#define WD_SETTLED      2
+#define WD_EEPROM_SAFE  4
 
 static uint8_t record_check(void)
 {
@@ -57,6 +59,7 @@ void wd_boot(void)
 		   cleared them, so the record alone decides. */
 		if (wd_record.intent == WD_CAUSE_REQUESTED)  wd_record.cause = WD_CAUSE_REQUESTED;
 		else if (wd_record.intent == WD_CAUSE_HALT)  fault(WD_CAUSE_HALT);
+		else if (wd_record.intent == WD_CAUSE_MOTION) fault(WD_CAUSE_MOTION);
 		else                                         fault(WD_CAUSE_TIMEOUT);
 	}
 	else
@@ -92,21 +95,46 @@ static void set_period(uint8_t per)
 void wd_arm(void)
 {
 	set_period(WD_PERIOD_BOOT);   /* enabling starts the count from zero: no feed needed */
-	armed = 1;
+	state |= WD_ARMED;
 }
 
 void wd_settle(void)
 {
-	if (settled) return;
+	if (state & WD_SETTLED) return;
 	if (WDT.STATUS & WDT_SYNCBUSY_bm) return;   /* never wait inside the slot */
 	wdt_enable(WD_PERIOD);
-	settled = 1;
+	state |= WD_SETTLED;
 }
 
 void wd_note_halt(void)
 {
 	wd_record.intent = WD_CAUSE_HALT;
 	record_seal();
+}
+
+/* Step timers off, drivers off, and the interlock will not switch them back on */
+static void motion_safe(void)
+{
+	extern uint8_t motors_enabled_mask;
+	timer_type0_stop(&TCC0);
+	timer_type0_stop(&TCD0);
+	timer_type0_stop(&TCE0);
+	timer_type0_stop(&TCF0);
+	motors_enabled_mask = 0;
+	clr_DRIVE_ENABLE_M0;
+	clr_DRIVE_ENABLE_M1;
+	clr_DRIVE_ENABLE_M2;
+	clr_DRIVE_ENABLE_M3;
+}
+
+void wd_motion_fault(uint8_t code)
+{
+	motion_safe();
+	wd_record.stage = code;   /* the breadcrumb is known: the 1 ms callback, after the planner */
+	wd_record.intent = WD_CAUSE_MOTION;
+	record_seal();
+	cli();
+	while (1);   /* no feed: the watchdog resets the board */
 }
 
 uint8_t wd_cause(void)            { return wd_record.cause; }
@@ -134,23 +162,14 @@ void __wrap_wdt_reset_device(void)
  * motion safe first (the save always ends in a reset), then feed every byte. */
 void __wrap_eeprom_wr_byte(uint16_t addr, uint8_t byte)
 {
-	if (armed)
+	if (state & WD_ARMED)
 	{
-		if (!eeprom_safe)
+		if (!(state & WD_EEPROM_SAFE))
 		{
-			extern uint8_t motors_enabled_mask;
-			eeprom_safe = 1;
-			timer_type0_stop(&TCC0);
-			timer_type0_stop(&TCD0);
-			timer_type0_stop(&TCE0);
-			timer_type0_stop(&TCF0);
-			motors_enabled_mask = 0;   /* the interlock does not switch them back on */
-			clr_DRIVE_ENABLE_M0;
-			clr_DRIVE_ENABLE_M1;
-			clr_DRIVE_ENABLE_M2;
-			clr_DRIVE_ENABLE_M3;
+			state |= WD_EEPROM_SAFE;
+			motion_safe();
 			set_period(WD_PERIOD_EEPROM);
-			settled = 1;   /* keep the long period until the reset that follows */
+			state |= WD_SETTLED;   /* keep the long period until the reset that follows */
 		}
 		wd_feed();
 	}

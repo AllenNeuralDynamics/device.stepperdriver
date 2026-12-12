@@ -232,6 +232,21 @@ void motion_tick_1ms(void);
 /* Bit mask of motors whose move ended (or was stopped) since the last call. */
 uint8_t motion_take_stopped_mask(void);
 
+/* Consistency check of every running step timer against the planner, once per
+ * millisecond after motion_tick_1ms. The travel limits are enforced only by the
+ * pulse count, so a timer the count no longer controls runs until the end of
+ * travel. Returns 0, or 16 * check + motor for the first failure:
+ *   1 the timer runs with no move and no stop pending
+ *   2 the pulse count is above the move's total (it wrapped)
+ *   3 no pulse counted for MOTION_CHECK_STILL_MS (the step interrupt is not running)
+ *   4 the position is past a travel limit, moving outward with no stop pending */
+#define MOTION_CHECK_ORPHAN   1
+#define MOTION_CHECK_WRAPPED  2
+#define MOTION_CHECK_STILL    3
+#define MOTION_CHECK_LIMIT    4
+#define MOTION_CHECK_STILL_MS 40   /* > the longest pulse period (16.4 ms), twice over */
+uint8_t motion_check(void);
+
 /* Body of the per-pulse interrupt, shared between the AVR ISR macros and the
  * host simulator. `hw_stop` must stop the timer and the pulse output. */
 #define MOTION_ISR_BODY(m, hw_stop)                                   \

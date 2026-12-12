@@ -45,7 +45,10 @@ from harp.device.core import RegisterU8, RegisterU16
 
 from stepper import add_port_arg, sd
 
-CAUSES = {0: "power-on/external", 1: "requested", 2: "WATCHDOG TIMEOUT", 3: "HALT (slot overrun)"}
+CAUSES = {0: "power-on/external", 1: "requested", 2: "WATCHDOG TIMEOUT", 3: "HALT (slot overrun)",
+          4: "MOTION CHECK"}
+CHECKS = {1: "timer running with no move", 2: "pulse count wrapped", 3: "no pulse counted for 40 ms",
+          4: "past a travel limit"}
 STAGES = {0: "-", 1: "slot start", 2: "1 ms callback", 3: "homing tick", 4: "planner tick",
           5: "slot end", 6: "register handler", 7: "core, after a handler"}
 RST_FLAGS = ["PORF", "EXTRF", "BORF", "WDRF", "PDIRF", "SRF", "SDRF"]
@@ -94,8 +97,10 @@ def status(dev) -> dict:
 def show(s: dict, label: str = "") -> None:
     flags = "n/a (profiling build)" if s["flags"] is None else \
         (" ".join(n for i, n in enumerate(RST_FLAGS) if s["flags"] >> i & 1) or "none") + f" (0x{s['flags']:02x})"
+    stage = (f"motor {s['stage'] & 15}: {CHECKS.get(s['stage'] >> 4, '?')}" if s["cause"] == 4
+             else STAGES.get(s["stage"], "?"))
     print(f"{label}ResetStatus: cause {s['cause']} {CAUSES.get(s['cause'], '?')}, fault count {s['count']}, "
-          f"stage {s['stage']} {STAGES.get(s['stage'], '?')}, register {s['reg']}; RST.STATUS at boot: {flags}")
+          f"stage {s['stage']} {stage}, register {s['reg']}; RST.STATUS at boot: {flags}")
 
 
 def boot_mode_flag(dev) -> int:

@@ -883,7 +883,7 @@ registers:
     description: >-
       Why the device last started, kept across resets. The firmware is watched by a watchdog: if
       it stops running, the board resets within milliseconds and every motor stops. After a
-      watchdog or halt reset (Cause 2 or 3) the drivers stay off, even if EnableDriver was
+      watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was
       saved, until the host writes EnableDriver again. Positions and homing are lost in any
       reset, so re-home after one.
     payloadSpec:
@@ -891,16 +891,20 @@ registers:
         offset: 0
         description: >-
           0 power-on or external reset, 1 requested reset (ResetDevice, or after a register
-          save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran).
+          save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran),
+          4 motion check (a step timer was no longer controlled by its pulse count; the firmware
+          stopped every motor and reset).
       FaultCount:
         offset: 1
-        description: Watchdog and halt resets since power-on (saturates at 255).
+        description: Watchdog, halt and motion-check resets since power-on (saturates at 255).
       Stage:
         offset: 2
         description: >-
           Where the firmware last was before the reset (0 after a power-on or external reset):
           1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a
-          register handler, 7 core code after a register handler.
+          register handler, 7 core code after a register handler. After a motion-check reset
+          (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no move, 2 the
+          pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit.
       Register:
         offset: 3
         description: >-

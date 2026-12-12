@@ -12,6 +12,9 @@ static int32_t *pos_reg;
 static int32_t  max_lim[MOTION_MOTORS];
 static int32_t  min_lim[MOTION_MOTORS];
 static uint8_t        stopped_mask;
+static uint8_t        check_last[MOTION_MOTORS];    /* motion_check: low byte of remaining at the last check
+                                                       (at most 100 pulses a ms: it changes with every count) */
+static uint8_t        check_still[MOTION_MOTORS];   /* motion_check: checks since it last changed */
 static uint8_t        no_limits_mask;   /* axes whose travel limits are suspended (homing) */
 static uint8_t        held_mask;        /* axes that may not start a move (staged profile update) */
 
@@ -187,6 +190,7 @@ void motion_init(int32_t *pos)
 		motion_t *m = &motion[i];
 		max_lim[i] = 0; min_lim[i] = 0;
 		m->remaining = 0; m->stop_req = 0; m->stopped = 0;
+		check_last[i] = 0; check_still[i] = 0;
 		m->running = 0; m->dir_positive = 1; m->decel = 0;
 		m->total = 0; m->start_pos = 0;
 		m->jog = 0; m->jog_pending = 0; m->jog_dir_positive = 1; m->jog_v = 0.0f; m->jog_cost = 0; m->jog_per = MOTION_MAX_PERIOD_TICKS;
@@ -798,4 +802,35 @@ uint8_t motion_take_stopped_mask(void)
 	uint8_t mask;
 	MOTION_ATOMIC() { mask = stopped_mask; stopped_mask = 0; }
 	return mask;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Consistency check                                                         */
+/* ------------------------------------------------------------------------ */
+
+static bool past_limit(uint8_t i, int32_t p, bool positive)
+{
+	if (no_limits_mask & (1u << i)) return false;
+	int32_t lim = positive ? max_lim[i] : min_lim[i];
+	if (lim == 0) return false;
+	return positive ? p > lim : p < lim;
+}
+
+uint8_t motion_check(void)
+{
+	for (uint8_t i = 0; i < MOTION_MOTORS; i++) {
+		motion_t *m = &motion[i];
+		if (!motion_hal_timer_running(i)) { check_still[i] = 0; continue; }
+		uint32_t r = read_remaining(i);
+		if (!m->running && !m->stop_req && !m->stopped)
+			return (uint8_t)((MOTION_CHECK_ORPHAN << 4) | i);
+		if (r > m->total)
+			return (uint8_t)((MOTION_CHECK_WRAPPED << 4) | i);
+		if ((uint8_t)r != check_last[i]) { check_last[i] = (uint8_t)r; check_still[i] = 0; }
+		else if (++check_still[i] > MOTION_CHECK_STILL_MS)
+			return (uint8_t)((MOTION_CHECK_STILL << 4) | i);
+		if (m->running && !m->stop_req && past_limit(i, position_now(i, r), m->dir_positive != 0))
+			return (uint8_t)((MOTION_CHECK_LIMIT << 4) | i);
+	}
+	return 0;
 }

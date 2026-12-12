@@ -585,6 +585,10 @@ void core_callback_t_1ms(void)
 	homing_tick_1ms();
 	wd_stage(WD_STAGE_PLANNER);
 	motion_tick_1ms();
+	/* A step timer the pulse count no longer controls ignores the travel limits:
+	   stop everything and let the watchdog reset the board (ResetStatus Cause 4) */
+	uint8_t bad = motion_check();
+	if (bad) wd_motion_fault(bad);
 #ifdef MOTION_PROFILE_1MS
 	prof_end_1ms();
 	if (wd_drill_spin_1ms) while (1);   /* interrupts stay on: the step interrupts keep running */
