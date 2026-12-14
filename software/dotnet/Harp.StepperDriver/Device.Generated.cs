@@ -8697,9 +8697,11 @@ namespace Harp.StepperDriver
     /// direction change stops the motor before reversing, travel limits are honoured, and the write is
     /// refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above
     /// 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any
-    /// motor changes, and the motors that start are admitted to the CPU budget together.
+    /// motor changes, so a refused write changes no motor, and the motors that start are admitted to
+    /// the CPU budget together. A motor that is homing must be given 0, which leaves its homing
+    /// running; any other value for it refuses the write.
     /// </summary>
-    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, and the motors that start are admitted to the CPU budget together.")]
+    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, so a refused write changes no motor, and the motors that start are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its homing running; any other value for it refuses the write.")]
     public partial class StepRelative
     {
         /// <summary>
@@ -8797,11 +8799,12 @@ namespace Harp.StepperDriver
     /// within 1 ms, a direction change stops the motor before reversing, travel limits are honoured,
     /// and the write is refused if the pulse rates of all moving motors would exceed the CPU budget.
     /// Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are
-    /// checked before any motor changes, and the motors that start are admitted to the CPU budget
-    /// together.
+    /// checked before any motor changes, so a refused write changes no motor, and the motors that start
+    /// are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves
+    /// its homing running; any other value for it refuses the write.
     /// </summary>
     /// <seealso cref="StepRelative"/>
-    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, and the motors that start are admitted to the CPU budget together.")]
+    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, so a refused write changes no motor, and the motors that start are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its homing running; any other value for it refuses the write.")]
     public partial class TimestampedStepRelative : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(StepRelative);
@@ -17305,10 +17308,12 @@ namespace Harp.StepperDriver
     /// direction change stops the motor before reversing, travel limits are honoured, and the write is
     /// refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above
     /// 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any
-    /// motor changes, and the motors that start are admitted to the CPU budget together.
+    /// motor changes, so a refused write changes no motor, and the motors that start are admitted to
+    /// the CPU budget together. A motor that is homing must be given 0, which leaves its homing
+    /// running; any other value for it refuses the write.
     /// </summary>
     [DisplayName("StepRelativePayload")]
-    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, and the motors that start are admitted to the CPU budget together.")]
+    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, so a refused write changes no motor, and the motors that start are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its homing running; any other value for it refuses the write.")]
     public partial class CreateStepRelativePayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(StepRelative);
@@ -17373,10 +17378,12 @@ namespace Harp.StepperDriver
     /// ms, a direction change stops the motor before reversing, travel limits are honoured, and the
     /// write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals
     /// above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked
-    /// before any motor changes, and the motors that start are admitted to the CPU budget together.
+    /// before any motor changes, so a refused write changes no motor, and the motors that start are
+    /// admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its
+    /// homing running; any other value for it refuses the write.
     /// </summary>
     [DisplayName("TimestampedStepRelativePayload")]
-    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, and the motors that start are admitted to the CPU budget together.")]
+    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, so a refused write changes no motor, and the motors that start are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its homing running; any other value for it refuses the write.")]
     public partial class CreateTimestampedStepRelativePayload : CreateStepRelativePayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(StepRelative);

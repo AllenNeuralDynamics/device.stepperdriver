@@ -14,6 +14,10 @@
   followon   MoveRelative +200, then +200 again after a delay swept across the end of the
              first move. Every trial must end at +400; a follow-on that arrives between
              the last pulse and the next planner tick was acknowledged and dropped.
+  homing     (PR 1 review) While motor <m> homes, StepRelative with 0 for it and a jog for the
+             next motor: the reply must match what happens. An array that is refused must
+             leave every axis untouched; one with a jog for the homing motor is refused.
+             Run with --only homing.
 
     uv run 13_jog_and_followon.py --port COM20 --motor 0
     uv run 13_jog_and_followon.py --port COM20 --only followon --trials 200
@@ -36,7 +40,7 @@ add_port_arg(p)
 p.add_argument("--motor", type=int, default=0)
 p.add_argument("--park-mm", type=float, default=15.0)
 p.add_argument("--mm-per-pulse", type=float, default=1 / 800)
-p.add_argument("--only", choices=["slowjog", "admission", "followon"])
+p.add_argument("--only", choices=["slowjog", "admission", "followon", "homing"])
 p.add_argument("--trials", type=int, default=160, help="follow-on trials")
 args = p.parse_args()
 
@@ -191,6 +195,38 @@ if args.only in (None, "followon"):
         record("follow-on moves made", lost == 0,
                f"{lost} of {valid} acknowledged follow-ons lost {hits[:8]}; {invalid} trials with a dropped frame")
         go_park()
+
+# ------------------------------------------------------------------- homing
+if args.only == "homing":
+    j = (m + 1) % 4
+    print(f"homing (PR 1 review): motor {m} homes, motor {j} jogs at 1000 us")
+    arr = sd.StepRelativePayload
+    if not int(read(dev, sd.HomingState).homed) & (1 << j):
+        sys.exit(f"motor {j} is not homed: run 11_home_rig.py first")
+    pj = position(dev, j)
+    for label, values, want_ok in (("[jog on the homing motor, jog]", {m: 1000, j: 1000}, False),
+                                   ("[0 on the homing motor, jog]", {m: 0, j: 1000}, True)):
+        go_park()                                     # about 1 s of homing from here
+        write(dev, sd.HomeMotors, 1 << m)
+        time.sleep(0.1)
+        homing = bool(int(read(dev, sd.HomingState).homing) & (1 << m))
+        p0 = position(dev, j)
+        r = refused(sd.StepRelative, arr(**{f"motor{k}": values.get(k, 0) for k in range(4)}))
+        time.sleep(0.3)
+        moved = position(dev, j) - p0
+        write(dev, getattr(sd, f"Motor{j}StepRelative"), 0)
+        wait_stopped(dev, j)
+        t0 = time.time()
+        while time.time() - t0 < 10 and int(read(dev, sd.HomingState).homing) & (1 << m):
+            time.sleep(0.05)
+        homed = bool(int(read(dev, sd.HomingState).homed) & (1 << m))
+        consistent = (moved == 0) if r else (moved > 0)
+        record(label, homing and homed and consistent and (not r) == want_ok,
+               f"{'refused' if r else 'accepted'} (want {'accepted' if want_ok else 'refused'}), motor {j} moved {moved}, "
+               f"motor {m} homing at the write {homing}, homed after {homed}")
+        write(dev, getattr(sd, f"Motor{j}MoveAbsolute"), pj)
+        wait_stopped(dev, j)
+    go_park()
 
 print(f"{len(bad)} failed: {bad}" if bad else "all passed")
 dev.close()

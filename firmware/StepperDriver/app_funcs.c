@@ -1940,7 +1940,9 @@ bool app_write_REG_STEP_RELATIVE(void *a)
 	int32_t *reg = ((int32_t*)a);
 	uint8_t jog_mask = 0;
 
-	/* Validate all four before changing any */
+	/* Validate all four before changing any: a refused array leaves every axis as it
+	 * was. A 0 asks for nothing on that axis (it only stops a jog), so it is accepted
+	 * for a homing motor and leaves the homing alone; any other value for it is refused. */
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
 	{
 		if (reg[i] == 0) continue;
@@ -1966,7 +1968,8 @@ bool app_write_REG_STEP_RELATIVE(void *a)
 		if (!motion_load_fits(&load)) return false;
 	}
 
-	bool ok = true;
+	/* Nothing below can fail: everything was checked above, so the reply matches
+	 * what the axes do. */
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++)
 	{
 		if (jog_mask & (1u << i))
@@ -1974,11 +1977,14 @@ bool app_write_REG_STEP_RELATIVE(void *a)
 			motion_jog_us_admitted(i, step_relative_us(reg[i]), cost[i], reg[i] > 0);
 			(&app_regs.REG_MOTOR0_STEP_RELATIVE)[i] = reg[i];
 		}
-		else if (!step_relative(i, reg[i])) ok = false;
+		else if (!homing_is_active(i))
+		{
+			step_relative(i, reg[i]);   /* a stop: in range, and its driver checked if nonzero */
+		}
 	}
 
 	for (uint8_t i = 0; i < MOTORS_QUANTITY; i++) app_regs.REG_STEP_RELATIVE[i] = reg[i];
-	return ok;
+	return true;
 }
 
 void app_read_REG_MOTOR0_STEP_RELATIVE(void) {}
