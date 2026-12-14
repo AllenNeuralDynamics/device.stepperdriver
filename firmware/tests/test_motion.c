@@ -1001,6 +1001,62 @@ static void test_motion_check(void)
 	CHECK(motion_check() == 0, "after the planner's own stop: 0x%02x", motion_check());
 }
 
+/* PR 1 review, second round: the progress check, the travel-limit trim and a
+ * launch racing the last pulse of a stop. */
+static void next_pulse_now(void)
+{
+	sim_timer_query_hook = 0;
+	if (sim[0].running) sim_advance(sim[0].next_pulse_t - sim_time + 1e-9);
+}
+
+static void test_review_round2(void)
+{
+	printf("progress check, limit trim and stop-launch races\n");
+	/* 1. a host extending the move by one pulse per pulse: remaining stands still,
+	 *    but pulses are going out. Applied within the same ms as each pulse. */
+	reset_all();
+	motion_set_profile_us(0, 4000, 4000, 100000);
+	motion_request(0, 20);
+	uint8_t c = 0;
+	for (int ms = 0; ms < 200 && !c; ms++) {
+		uint32_t before = sim[0].pulses;
+		sim_advance(0.001);
+		if (sim[0].pulses != before) motion_request(0, (int32_t)(sim[0].pulses - before));
+		homing_tick_1ms();
+		motion_tick_1ms();
+		c = motion_check();
+	}
+	CHECK(c == 0, "extensions in step with the pulses: check 0x%02x after %u pulses", c, sim[0].pulses);
+
+	/* 2. a limit set one pulse ahead, and that pulse arriving inside the trim */
+	reset_all();
+	motion_set_profile_us(0, 2000, 2000, 100000);
+	motion_set_limits(0, -100000, 100000);
+	motion_request(0, 1000);
+	sim_advance(0.0201);
+	int32_t limit = sim[0].hw_position + 1;
+	motion_set_limits(0, -100000, limit);
+	hook_arm(3, 1);                       /* read_remaining, write_pos, then the trim */
+	motion_tick_1ms();
+	sim_atomic_hook = 0;
+	c = 0;
+	for (int ms = 0; ms < 100; ms++) { sim_run_ms(1); if (!c) c = motion_check(); }
+	CHECK(c == 0 && !sim[0].running && sim[0].hw_position <= limit + 1 && pos[0] == sim[0].hw_position,
+	      "limit %d: hw %d, position %d, running %d, check 0x%02x", limit, sim[0].hw_position, pos[0], sim[0].running, c);
+
+	/* 3. the last pulse of a stop between motion_request's stopped check and its timer check */
+	reset_all();
+	motion_set_profile_us(0, 2000, 2000, 100000);
+	motion_request(0, 5000);
+	sim_run_ms(20);
+	motion_request_stop(0);
+	sim_timer_query_hook = next_pulse_now;
+	CHECK(motion_request(0, 10) == 0, "follow-on accepted");
+	sim_timer_query_hook = 0;
+	run_until_idle(0, 2000);
+	CHECK(pos[0] == sim[0].hw_position, "after stop + follow-on: hw %d, position %d", sim[0].hw_position, pos[0]);
+}
+
 int main(void)
 {
 	test_fast_helpers();
@@ -1023,6 +1079,7 @@ int main(void)
 	test_homing_limits_and_direction();
 	test_homing_concurrent();
 	test_motion_check();
+	test_review_round2();
 	printf("%d checks, %d failures\n", checks, failures);
 	return failures ? 1 : 0;
 }

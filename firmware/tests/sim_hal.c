@@ -77,7 +77,12 @@ void motion_hal_set_period(uint8_t i, uint16_t period_ticks)
 	sim[i].perbuf_valid = true;
 }
 
-bool motion_hal_timer_running(uint8_t i) { return sim[i].running; }
+void (*sim_timer_query_hook)(void);
+bool motion_hal_timer_running(uint8_t i)
+{
+	if (sim_timer_query_hook) sim_timer_query_hook();
+	return sim[i].running;
+}
 void motion_hal_led(uint8_t i, bool on) { (void)i; (void)on; }
 
 static void hw_stop(uint8_t i) { sim[i].running = false; }

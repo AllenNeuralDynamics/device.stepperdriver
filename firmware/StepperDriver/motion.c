@@ -141,6 +141,14 @@ static uint32_t read_remaining(uint8_t i)
 	return r;
 }
 
+/* motion_check looks for progress in remaining. A change made here (a follow-on
+ * added, a reversal or limit cut) is not a pulse: move its reference with it, so
+ * only pulses count as progress. Runs in the same context as motion_check. */
+static void check_follow(uint8_t i, int32_t delta)
+{
+	check_last[i] = (uint8_t)(check_last[i] + (uint8_t)delta);
+}
+
 static int32_t position_now(uint8_t i, uint32_t remaining)
 {
 	motion_t *m = &motion[i];
@@ -640,6 +648,10 @@ int32_t motion_request(uint8_t i, int32_t steps)
 	if (!m->running) {
 		if (held_mask & (1u << i)) return steps;   /* profile update in progress: retry later */
 		if (!motion_hal_timer_running(i)) {
+			/* A stop's last pulse can land between the check of stopped above and
+			 * this one: close that move first, or the launch starts from a position
+			 * register one pulse short. */
+			if (m->stopped) finish(i);
 			launch(i, steps > 0 ? (uint32_t)steps : (uint32_t)(-steps), steps > 0, false);
 			return 0;
 		}
@@ -663,6 +675,7 @@ int32_t motion_request(uint8_t i, int32_t steps)
 			if (!m->stopped) { m->remaining += add; extended = true; }
 		}
 		if (!extended) return steps;
+		check_follow(i, (int32_t)add);
 		m->total += add;
 		if (m->decel) {    /* re-evaluate deceleration against the new distance */
 			m->decel = 0;
@@ -687,6 +700,7 @@ int32_t motion_request(uint8_t i, int32_t steps)
 		}
 	}
 	if (cut == 0) return steps;                    /* stopping or stopped meanwhile: re-issue later */
+	check_follow(i, -(int32_t)cut);
 	m->total -= cut;
 	if (cut == n) return 0;
 	return steps > 0 ? steps - (int32_t)cut : steps + (int32_t)cut;
@@ -736,11 +750,27 @@ void motion_tick_1ms(void)
 		/* Travel limits can change while moving: keep the target inside. */
 		int32_t room = room_to_limit(i, p, m->dir_positive);
 		if ((int32_t)r > room) {
-			uint32_t cut = r - (uint32_t)room;
-			MOTION_ATOMIC() { m->remaining -= cut; }
+			/* Trim from the live count: pulses sent since r was read have used up
+			 * part of the room, and a cut taken from r could wrap remaining. */
+			uint32_t cut = 0;
+			bool at_limit = false;
+			MOTION_ATOMIC() {
+				uint32_t rn = m->remaining;
+				uint32_t sent = r - rn;
+				if (m->stopped) {
+					/* the move ended meanwhile: the next tick closes it */
+				} else if (sent >= (uint32_t)room) {
+					at_limit = true;
+				} else if (rn > (uint32_t)room - sent) {
+					cut = rn - ((uint32_t)room - sent);
+					m->remaining = rn - cut;
+				}
+				r = m->remaining;
+			}
+			if (m->stopped) continue;
+			if (at_limit) { motion_request_stop(i); continue; }   /* stops at the next pulse, as any stop */
+			check_follow(i, -(int32_t)cut);
 			m->total -= cut;
-			r = (uint32_t)room;
-			if (r == 0) { motion_request_stop(i); continue; }
 		}
 
 		/* Constant speed costs no float maths: the period is already set, and the
