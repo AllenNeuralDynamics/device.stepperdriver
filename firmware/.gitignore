@@ -10,3 +10,4 @@ packages
 # Command-line build output
 build
 __pycache__/
+build-profile

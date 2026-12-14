@@ -134,7 +134,8 @@ jobs:
       - name: Install AVR-GCC
         run: |
           echo "$AVR_TOOLCHAIN_SHA256 avr8-gnu-toolchain.zip" | sha256sum --check --strict
-          unzip -q -o avr8-gnu-toolchain.zip -d "$(cygpath -u "$RUNNER_TEMP")"
+          # Expand-Archive: unzip is missing from some Windows runner images
+          pwsh -NoProfile -Command 'Expand-Archive -Force -Path avr8-gnu-toolchain.zip -DestinationPath $env:RUNNER_TEMP'
           cygpath -w "$(cygpath -u "$RUNNER_TEMP")/avr8-gnu-toolchain-win32_x86/bin" >> "$GITHUB_PATH"
 
       # ----------------------------------------------------------------------- Configure build
@@ -149,6 +150,12 @@ jobs:
         working-directory: firmware/StepperDriver
         id: build
         run: make all HW=${{matrix.hardware-target}}
+
+      # ANd: the profiling build (slot timing, watchdog fire drill) must build too; it is never released.
+      # Both builds run check_watchdog.sh after linking: the enable and the two feeds are in the image.
+      - name: Build firmware (profiling)
+        working-directory: firmware/StepperDriver
+        run: make all HW=${{matrix.hardware-target}} PROFILE=1
 
       # ----------------------------------------------------------------------- Collect artifacts
       - name: Collect Firmware binaries

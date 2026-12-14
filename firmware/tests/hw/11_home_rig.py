@@ -39,6 +39,7 @@ p.add_argument("--margin-mm", type=float, default=0.25, help="travel limits this
 p.add_argument("--far-margin-mm", type=float, default=2.0)
 p.add_argument("--start-mm", type=float, default=3.0, help="where to leave each axis")
 p.add_argument("--disable", action="store_true", help="only switch the drivers off")
+p.add_argument("--current", type=float, default=0.5, help="run current, A (0.2 is the minimum)")
 args = p.parse_args()
 
 motors = [int(m) for m in args.motors.split(",")]
@@ -73,7 +74,8 @@ array(sd.HomingSearchDistance, sd.HomingSearchDistancePayload, [round((args.trav
 array(sd.HomingBackoff, sd.HomingBackoffPayload, [round(1.0 / mm[m]) for m in range(4)])
 for m in motors:
     write(dev, getattr(sd, f"Input{m}OpMode"), 0)              # event only: leaving a sensor must not stop moves
-    configure_motor(dev, m, step_interval_us=us(m, args.search_mm_s), start_interval_us=2000, accel_steps_s2=100000)
+    configure_motor(dev, m, step_interval_us=us(m, args.search_mm_s), start_interval_us=2000, accel_steps_s2=100000,
+                    current_a=args.current)
 enable(dev, mask)
 time.sleep(0.3)
 
@@ -96,7 +98,8 @@ for m in motors:
         lo, hi = -hi, -lo
     write(dev, getattr(sd, f"Motor{m}MinPosition"), lo)
     write(dev, getattr(sd, f"Motor{m}MaxPosition"), hi)
-    configure_motor(dev, m, step_interval_us=us(m, 10.0), start_interval_us=2000, accel_steps_s2=100000)
+    configure_motor(dev, m, step_interval_us=us(m, 10.0), start_interval_us=2000, accel_steps_s2=100000,
+                    current_a=args.current)
 pos = positions(dev)
 for m in motors:
     move_relative(dev, m, sign * round(args.start_mm / mm[m]) - pos[m])

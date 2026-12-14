@@ -12,6 +12,9 @@ static int32_t *pos_reg;
 static int32_t  max_lim[MOTION_MOTORS];
 static int32_t  min_lim[MOTION_MOTORS];
 static uint8_t        stopped_mask;
+static uint8_t        check_last[MOTION_MOTORS];    /* motion_check: low byte of remaining at the last check
+                                                       (at most 100 pulses a ms: it changes with every count) */
+static uint8_t        check_still[MOTION_MOTORS];   /* motion_check: checks since it last changed */
 static uint8_t        no_limits_mask;   /* axes whose travel limits are suspended (homing) */
 static uint8_t        held_mask;        /* axes that may not start a move (staged profile update) */
 
@@ -138,6 +141,14 @@ static uint32_t read_remaining(uint8_t i)
 	return r;
 }
 
+/* motion_check looks for progress in remaining. A change made here (a follow-on
+ * added, a reversal or limit cut) is not a pulse: move its reference with it, so
+ * only pulses count as progress. Runs in the same context as motion_check. */
+static void check_follow(uint8_t i, int32_t delta)
+{
+	check_last[i] = (uint8_t)(check_last[i] + (uint8_t)delta);
+}
+
 static int32_t position_now(uint8_t i, uint32_t remaining)
 {
 	motion_t *m = &motion[i];
@@ -187,9 +198,10 @@ void motion_init(int32_t *pos)
 		motion_t *m = &motion[i];
 		max_lim[i] = 0; min_lim[i] = 0;
 		m->remaining = 0; m->stop_req = 0; m->stopped = 0;
+		check_last[i] = 0; check_still[i] = 0;
 		m->running = 0; m->dir_positive = 1; m->decel = 0;
 		m->total = 0; m->start_pos = 0;
-		m->jog = 0; m->jog_pending = 0; m->jog_dir_positive = 1; m->jog_v = 0.0f;
+		m->jog = 0; m->jog_pending = 0; m->jog_dir_positive = 1; m->jog_v = 0.0f; m->jog_cost = 0; m->jog_per = MOTION_MAX_PERIOD_TICKS;
 		m->a = 0.0f;   /* forces a full profile update */
 		motion_set_profile_us(i, 250, 2000, motion_legacy_accel(250, 2000, 10));
 	}
@@ -439,9 +451,19 @@ void motion_load_running(motion_load_t *l, uint8_t exclude_mask)
 	l->homing = no_limits_mask != 0;   /* homing axes run with their limits suspended */
 	for (uint8_t k = 0; k < MOTION_MOTORS; k++) {
 		uint8_t bit = (uint8_t)(1u << k);
-		/* a held motor (staged profile update) usually has a move waiting for it */
-		if ((exclude_mask & bit) || !(motion[k].running || (held_mask & bit))) continue;
-		motion_load_add(l, motion[k].jog ? cost_of(motion[k].jog_v) : motion[k].cost_permille);
+		/* a held motor (staged profile update) usually has a move waiting for it, and a
+		 * jog request launches at the next planner tick: both count as moving */
+		const motion_t *mk = &motion[k];
+		if ((exclude_mask & bit) || !(mk->running || (held_mask & bit) || mk->jog_pending)) continue;
+		uint16_t cost;
+		if (mk->jog_pending) {
+			cost = mk->jog_cost;
+			/* a positioning move runs until the jog replaces it: the larger of the two */
+			if (mk->running && !mk->jog && mk->cost_permille > cost) cost = mk->cost_permille;
+		} else {
+			cost = mk->jog ? mk->jog_cost : mk->cost_permille;
+		}
+		motion_load_add(l, cost);
 	}
 }
 
@@ -521,7 +543,7 @@ static void launch(uint8_t i, uint32_t pulses, bool positive, bool jog)
 	m->stop_req = 0;
 	m->sd = m->sd0;
 	m->sd_step = m->step0;
-	m->period_ticks = jog ? period_from_speed(m->v) : m->per_v0;
+	m->period_ticks = jog ? m->jog_per : m->per_v0;
 	MOTION_ATOMIC() { m->remaining = pulses; }
 	m->running = 1;
 	motion_hal_start(i, m->period_ticks, positive);
@@ -537,15 +559,49 @@ void motion_request_stop(uint8_t i)
 	m->running = 0;
 }
 
-bool motion_jog(uint8_t i, float v, bool positive)
+static void jog_set(uint8_t i, float v, uint16_t per, uint16_t cost, bool positive)
 {
 	motion_t *m = &motion[i];
-	if (v < 1.0f) v = 1.0f;
-	if (!fits_with(i, cost_of(v))) return false;
 	m->jog_v = v;
+	m->jog_per = per;
+	m->jog_cost = cost;
 	m->jog_dir_positive = positive;
 	m->jog_pending = 1;
+}
+
+static bool jog_request(uint8_t i, float v, uint16_t per, uint16_t cost, bool positive)
+{
+	if (!fits_with(i, cost)) return false;
+	jog_set(i, v, per, cost, positive);
 	return true;
+}
+
+bool motion_jog(uint8_t i, float v, bool positive)
+{
+	if (v < 1.0f) v = 1.0f;
+	return jog_request(i, v, period_from_speed(v), cost_of(v), positive);
+}
+
+bool motion_jog_us(uint8_t i, uint16_t us, bool positive)
+{
+	if (us == 0) us = 1;
+	/* 4 timer ticks per us: the period is exact without a float divide */
+	return jog_request(i, speed_of_us(us), period_of_us(us), cost_of_us(us), positive);
+}
+
+/* Like motion_load_running() counts a pending jog: a positioning move it replaces
+ * runs until the tick stops it, so the larger of the two costs. */
+uint16_t motion_jog_set_cost(uint8_t i, uint16_t cost)
+{
+	const motion_t *m = &motion[i];
+	if (m->running && !m->jog && m->cost_permille > cost) return m->cost_permille;
+	return cost;
+}
+
+void motion_jog_us_admitted(uint8_t i, uint16_t us, uint16_t cost, bool positive)
+{
+	if (us == 0) us = 1;
+	jog_set(i, speed_of_us(us), period_of_us(us), cost, positive);
 }
 
 void motion_jog_stop(uint8_t i)
@@ -576,15 +632,26 @@ void motion_set_position(uint8_t i, int32_t p)
 	}
 }
 
+static void finish(uint8_t i);
+
 int32_t motion_request(uint8_t i, int32_t steps)
 {
 	motion_t *m = &motion[i];
 	if (steps == 0) return 0;
+	/* The last pulse has gone out (or a stop completed) but the planner has not
+	 * closed the move yet: close it now. Otherwise a same-direction request would
+	 * extend a move whose timer is already off (the steps are acknowledged and
+	 * never made), and a new launch would start from a stale position register. */
+	if (m->stopped) finish(i);
 	if (m->jog || m->jog_pending) return steps;   /* wait for the jog to end */
 
 	if (!m->running) {
 		if (held_mask & (1u << i)) return steps;   /* profile update in progress: retry later */
 		if (!motion_hal_timer_running(i)) {
+			/* A stop's last pulse can land between the check of stopped above and
+			 * this one: close that move first, or the launch starts from a position
+			 * register one pulse short. */
+			if (m->stopped) finish(i);
 			launch(i, steps > 0 ? (uint32_t)steps : (uint32_t)(-steps), steps > 0, false);
 			return 0;
 		}
@@ -600,9 +667,15 @@ int32_t motion_request(uint8_t i, int32_t steps)
 		uint32_t add = n;
 		if ((int32_t)r + (int32_t)add > room) add = (uint32_t)(room - (int32_t)r);
 		if (add == 0) return 0;
+		bool extended = false;
 		MOTION_ATOMIC() {
-			m->remaining += add;
+			/* The pulse interrupt may have sent the last pulse since r was read: the
+			 * timer is then off and added steps would never run. Keep the request
+			 * instead; the next call closes the move and launches it afresh. */
+			if (!m->stopped) { m->remaining += add; extended = true; }
 		}
+		if (!extended) return steps;
+		check_follow(i, (int32_t)add);
 		m->total += add;
 		if (m->decel) {    /* re-evaluate deceleration against the new distance */
 			m->decel = 0;
@@ -614,11 +687,20 @@ int32_t motion_request(uint8_t i, int32_t steps)
 	/* Opposite direction: shorten the current move, never below the stopping distance. */
 	uint32_t d_stop = (uint32_t)(stop_distance(m) + 1.0f);
 	if (r <= d_stop) return steps;                 /* already stopping: re-issue later */
-	uint32_t can_cut = r - d_stop;
-	uint32_t cut = n < can_cut ? n : can_cut;
+	uint32_t cut = 0;
 	MOTION_ATOMIC() {
-		m->remaining -= cut;
+		/* Cut from the live count, not r: pulses sent since r was read (stop_distance
+		 * takes tens of us) would otherwise let the cut wrap remaining below zero,
+		 * and the timer would run on for 2^32 pulses. */
+		uint32_t rn = m->remaining;
+		if (!m->stopped && rn > d_stop) {
+			cut = rn - d_stop;
+			if (n < cut) cut = n;
+			m->remaining = rn - cut;
+		}
 	}
+	if (cut == 0) return steps;                    /* stopping or stopped meanwhile: re-issue later */
+	check_follow(i, -(int32_t)cut);
 	m->total -= cut;
 	if (cut == n) return 0;
 	return steps > 0 ? steps - (int32_t)cut : steps + (int32_t)cut;
@@ -668,11 +750,27 @@ void motion_tick_1ms(void)
 		/* Travel limits can change while moving: keep the target inside. */
 		int32_t room = room_to_limit(i, p, m->dir_positive);
 		if ((int32_t)r > room) {
-			uint32_t cut = r - (uint32_t)room;
-			MOTION_ATOMIC() { m->remaining -= cut; }
+			/* Trim from the live count: pulses sent since r was read have used up
+			 * part of the room, and a cut taken from r could wrap remaining. */
+			uint32_t cut = 0;
+			bool at_limit = false;
+			MOTION_ATOMIC() {
+				uint32_t rn = m->remaining;
+				uint32_t sent = r - rn;
+				if (m->stopped) {
+					/* the move ended meanwhile: the next tick closes it */
+				} else if (sent >= (uint32_t)room) {
+					at_limit = true;
+				} else if (rn > (uint32_t)room - sent) {
+					cut = rn - ((uint32_t)room - sent);
+					m->remaining = rn - cut;
+				}
+				r = m->remaining;
+			}
+			if (m->stopped) continue;
+			if (at_limit) { motion_request_stop(i); continue; }   /* stops at the next pulse, as any stop */
+			check_follow(i, -(int32_t)cut);
 			m->total -= cut;
-			r = (uint32_t)room;
-			if (r == 0) { motion_request_stop(i); continue; }
 		}
 
 		/* Constant speed costs no float maths: the period is already set, and the
@@ -680,10 +778,10 @@ void motion_tick_1ms(void)
 		 * cruise. Ramping motors pay for the arithmetic below; see motion.h. */
 		uint16_t per = m->period_ticks;
 		if (m->jog) {
-			if (m->cruising && m->v == m->jog_v) continue;   /* jog speed unchanged */
+			if (m->cruising && m->period_ticks == m->jog_per) continue;   /* jog speed unchanged */
 			m->v = m->jog_v;
 			m->cruising = 1;
-			per = period_from_speed(m->v);                   /* once per speed change */
+			per = m->jog_per;                                /* computed with the request */
 		} else if (m->cruising) {
 			if (r > m->cruise_trigger) continue;              /* trigger precomputed per profile */
 			m->cruising = 0;
@@ -734,4 +832,35 @@ uint8_t motion_take_stopped_mask(void)
 	uint8_t mask;
 	MOTION_ATOMIC() { mask = stopped_mask; stopped_mask = 0; }
 	return mask;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Consistency check                                                         */
+/* ------------------------------------------------------------------------ */
+
+static bool past_limit(uint8_t i, int32_t p, bool positive)
+{
+	if (no_limits_mask & (1u << i)) return false;
+	int32_t lim = positive ? max_lim[i] : min_lim[i];
+	if (lim == 0) return false;
+	return positive ? p > lim : p < lim;
+}
+
+uint8_t motion_check(void)
+{
+	for (uint8_t i = 0; i < MOTION_MOTORS; i++) {
+		motion_t *m = &motion[i];
+		if (!motion_hal_timer_running(i)) { check_still[i] = 0; continue; }
+		uint32_t r = read_remaining(i);
+		if (!m->running && !m->stop_req && !m->stopped)
+			return (uint8_t)((MOTION_CHECK_ORPHAN << 4) | i);
+		if (r > m->total)
+			return (uint8_t)((MOTION_CHECK_WRAPPED << 4) | i);
+		if ((uint8_t)r != check_last[i]) { check_last[i] = (uint8_t)r; check_still[i] = 0; }
+		else if (++check_still[i] > MOTION_CHECK_STILL_MS)
+			return (uint8_t)((MOTION_CHECK_STILL << 4) | i);
+		if (m->running && !m->stop_req && past_limit(i, position_now(i, r), m->dir_positive != 0))
+			return (uint8_t)((MOTION_CHECK_LIMIT << 4) | i);
+	}
+	return 0;
 }

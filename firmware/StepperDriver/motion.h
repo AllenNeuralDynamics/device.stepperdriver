@@ -114,6 +114,8 @@ typedef struct {
 	uint16_t cost_permille;          /* CPU cost of this motor at vmax, for admission control */
 	/* --- jog (constant speed, ImmediateSteps registers; flags above) --- */
 	float    jog_v;                  /* requested jog speed, pulses/s */
+	uint16_t jog_cost;               /* step interrupt cost of jog_v (permille), set with it */
+	uint16_t jog_per;                /* timer period of jog_v, set with it: the planner does no float maths for jogs */
 } motion_t;
 
 extern motion_t motion[MOTION_MOTORS];
@@ -204,6 +206,15 @@ int32_t motion_request(uint8_t i, int32_t steps);
  * first and restarts it. Returns false if refused by admission control.
  * Safe from any context; the launch itself happens in motion_tick_1ms(). */
 bool motion_jog(uint8_t i, float v, bool positive);
+/* The same with the speed as microseconds between pulses: integer and table
+ * arithmetic only, cheap enough for a register handler running four of them. */
+bool motion_jog_us(uint8_t i, uint16_t us, bool positive);
+/* Several jogs admitted together (StepRelative): add each motor's
+ * motion_jog_set_cost() to a motion_load_running(&l, mask) and check
+ * motion_load_fits() once, then start each with motion_jog_us_admitted(),
+ * which does not check again. `cost` is motion_cost_us(us). */
+uint16_t motion_jog_set_cost(uint8_t i, uint16_t cost);
+void motion_jog_us_admitted(uint8_t i, uint16_t us, uint16_t cost, bool positive);
 void motion_jog_stop(uint8_t i);
 bool motion_is_jogging(uint8_t i);
 
@@ -220,6 +231,21 @@ void motion_tick_1ms(void);
 
 /* Bit mask of motors whose move ended (or was stopped) since the last call. */
 uint8_t motion_take_stopped_mask(void);
+
+/* Consistency check of every running step timer against the planner, once per
+ * millisecond after motion_tick_1ms. The travel limits are enforced only by the
+ * pulse count, so a timer the count no longer controls runs until the end of
+ * travel. Returns 0, or 16 * check + motor for the first failure:
+ *   1 the timer runs with no move and no stop pending
+ *   2 the pulse count is above the move's total (it wrapped)
+ *   3 no pulse counted for MOTION_CHECK_STILL_MS (the step interrupt is not running)
+ *   4 the position is past a travel limit, moving outward with no stop pending */
+#define MOTION_CHECK_ORPHAN   1
+#define MOTION_CHECK_WRAPPED  2
+#define MOTION_CHECK_STILL    3
+#define MOTION_CHECK_LIMIT    4
+#define MOTION_CHECK_STILL_MS 40   /* > the longest pulse period (16.4 ms), twice over */
+uint8_t motion_check(void);
 
 /* Body of the per-pulse interrupt, shared between the AVR ISR macros and the
  * host simulator. `hw_stop` must stop the timer and the pulse output. */

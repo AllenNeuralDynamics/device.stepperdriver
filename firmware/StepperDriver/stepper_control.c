@@ -231,6 +231,26 @@ void stop_rotation(uint8_t i)
 	led_port[i]->OUTCLR = (1 << led_pin[i]);
 }
 
+/* Motion queued by the register handlers and consumed by the 1 ms callback (app.c). */
+extern int32_t user_requested_steps[];
+extern bool    absolute_pending[];
+
+/* Stop the axis and drop everything queued for it, so nothing starts after the
+ * stop: relative steps not applied yet (a move held for a staged profile or a
+ * Quick move, the remainder of a reversal), an absolute target and a jog that
+ * has not launched. Register handlers, the 1 ms callback and the input, fault
+ * and interlock interrupts all run at the LOW level and never preempt each
+ * other (the core dispatches writes from the same timer interrupt as the 1 ms
+ * callback), so these plain writes cannot race the callback's read-modify-write. */
+void axis_cancel(uint8_t i)
+{
+	if (i >= MOTION_MOTORS) return;
+	user_requested_steps[i] = 0;
+	absolute_pending[i] = false;
+	motion_jog_stop(i);
+	stop_rotation(i);
+}
+
 bool if_moving_stop_rotation(uint8_t i)
 {
 	if (i >= MOTION_MOTORS) return false;

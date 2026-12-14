@@ -51,6 +51,10 @@ void refresh_motor_limits(uint8_t motor_index);
 
 /* Stop at the next pulse (position stays exact). Safe from any interrupt. */
 void stop_rotation(uint8_t motor_index);
+/* Stop at the next pulse and drop all motion queued for the axis (relative
+ * steps, absolute target, pending jog). For stops the host or a protection
+ * asked for: nothing queued before them may start afterwards. */
+void axis_cancel(uint8_t motor_index);
 /* Stop if moving; returns true if it was moving. */
 bool if_moving_stop_rotation(uint8_t motor_index);
 /* True while a move is in progress. */

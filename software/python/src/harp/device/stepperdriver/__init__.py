@@ -108,6 +108,7 @@ __all__ = [
     "HomingSlowStepIntervalPayload",
     "HomingSearchDistancePayload",
     "HomingBackoffPayload",
+    "ResetStatusPayload",
     "EnableDriver",
     "DisableDriver",
     "EnableEncoders",
@@ -210,6 +211,7 @@ __all__ = [
     "HomingSlowStepInterval",
     "HomingSearchDistance",
     "HomingBackoff",
+    "ResetStatus",
     "REGISTER_MAP",
 ]
 
@@ -882,8 +884,24 @@ class HomingBackoffPayload(StructPayload[np.uint16], length=4):
     """Backoff of motor 3, in pulses."""
 
 
+class ResetStatusPayload(StructPayload[np.uint8], length=4):
+    """Represents the ResetStatus payload."""
+
+    cause: np.uint8 = Field(IdentityConverter(np.uint8))
+    """0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse count; the firmware stopped every motor and reset)."""
+
+    fault_count: np.uint8 = Field(IdentityConverter(np.uint8), offset=1)
+    """Watchdog, halt and motion-check resets since power-on (saturates at 255)."""
+
+    stage: np.uint8 = Field(IdentityConverter(np.uint8), offset=2)
+    """Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit."""
+
+    register: np.uint8 = Field(IdentityConverter(np.uint8), offset=3)
+    """Address of the last register read or written before the reset (0 after a power-on or external reset)."""
+
+
 class EnableDriver(RegisterBase[StepperMotors]):
-    """Enables the driver for a specific motor. If the driver is already enabled, the driver remains enabled."""
+    """Enables the drivers selected in the bit-mask. If a driver is already enabled, it remains enabled. The write is refused while the interlock connector does not match InterlockEnabled, or if a selected driver has a latched fault (see MotorRaisedError). After the interlock permits the device again, the drivers switch on only once it has matched for 250 ms (see DeviceState)."""
 
     address: ClassVar[int] = 32
     payload_type: ClassVar[PayloadType] = PayloadType.U8
@@ -891,7 +909,7 @@ class EnableDriver(RegisterBase[StepperMotors]):
 
 
 class DisableDriver(RegisterBase[StepperMotors]):
-    """Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled."""
+    """Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled. Also stops the motor, cancels any move queued behind the current one, and clears its homed bit."""
 
     address: ClassVar[int] = 33
     payload_type: ClassVar[PayloadType] = PayloadType.U8
@@ -1203,7 +1221,7 @@ class Input3OpMode(RegisterBase[InputOpModeConfig]):
 
 
 class InterlockEnabled(RegisterBase[InterlockEnabledConfig]):
-    """Configures the external interlock connector state required for the device to be enabled."""
+    """Configures the external interlock connector state (Open or Closed) that permits the drivers to be on. The interlock is a firmware switch for turning the motors off, not a safety function. Whenever the connector stops matching this setting, including straight after a write to this register, every driver switches off at once, all motion and queued moves are cancelled, and the homed bits clear. The drivers that were enabled switch back on once the connector has matched again for 250 ms, except any with a latched fault."""
 
     address: ClassVar[int] = 72
     payload_type: ClassVar[PayloadType] = PayloadType.U8
@@ -1259,7 +1277,7 @@ class DigitalInputState(RegisterBase[DigitalInputStates]):
 
 
 class DeviceState(RegisterBase[DeviceStateMode]):
-    """Contains the state of the device."""
+    """Contains the state of the device. Enabled means the interlock permits the device and has done so for 250 ms, so enabled drivers may be on; Disabled means every driver is off. An event is sent on each change."""
 
     address: ClassVar[int] = 79
     payload_type: ClassVar[PayloadType] = PayloadType.U8
@@ -1427,7 +1445,7 @@ class Motor3MinPosition(RegisterS32):
 
 
 class StepRelative(RegisterBase[StepRelativePayload]):
-    """Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget."""
+    """Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, so a refused write changes no motor, and the motors that start are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its homing running; any other value for it refuses the write."""
 
     address: ClassVar[int] = 105
     payload_type: ClassVar[PayloadType] = PayloadType.S32
@@ -1435,31 +1453,31 @@ class StepRelative(RegisterBase[StepRelativePayload]):
 
 
 class Motor0StepRelative(RegisterS32):
-    """Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour."""
+    """Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour."""
 
     address: ClassVar[int] = 106
 
 
 class Motor1StepRelative(RegisterS32):
-    """Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour."""
+    """Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour."""
 
     address: ClassVar[int] = 107
 
 
 class Motor2StepRelative(RegisterS32):
-    """Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour."""
+    """Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour."""
 
     address: ClassVar[int] = 108
 
 
 class Motor3StepRelative(RegisterS32):
-    """Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour."""
+    """Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour."""
 
     address: ClassVar[int] = 109
 
 
 class StopMotors(RegisterBase[StepperMotors]):
-    """Stops the motors selected in the bit-mask immediately."""
+    """Stops the motors selected in the bit-mask at the next pulse. Also cancels homing and any move queued behind the current one, so nothing starts after the stop."""
 
     address: ClassVar[int] = 110
     payload_type: ClassVar[PayloadType] = PayloadType.U8
@@ -1585,7 +1603,7 @@ class _Reserved16(RegisterU8):
 
 
 class TriggerQuickMovement(RegisterBase[StepperMotors]):
-    """Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration)."""
+    """Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses per second."""
 
     address: ClassVar[int] = 130
     payload_type: ClassVar[PayloadType] = PayloadType.U8
@@ -1717,7 +1735,7 @@ class HomingStepInterval(RegisterBase[HomingStepIntervalPayload]):
 
 
 class HomingSlowStepInterval(RegisterBase[HomingSlowStepIntervalPayload]):
-    """Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor always stops within one pulse of the sensor edge, but at speed the carriage leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable."""
+    """Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor stops about 300 us after the sensor edge, so the stop lands within one pulse of the edge at 400 us and above, but 3 pulses past it at 100 us (measured; the offset is the same every time). At speed the carriage also leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable."""
 
     address: ClassVar[int] = 149
     payload_type: ClassVar[PayloadType] = PayloadType.U16
@@ -1738,6 +1756,14 @@ class HomingBackoff(RegisterBase[HomingBackoffPayload]):
     address: ClassVar[int] = 151
     payload_type: ClassVar[PayloadType] = PayloadType.U16
     payload_class = HomingBackoffPayload
+
+
+class ResetStatus(RegisterBase[ResetStatusPayload]):
+    """Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one."""
+
+    address: ClassVar[int] = 152
+    payload_type: ClassVar[PayloadType] = PayloadType.U8
+    payload_class = ResetStatusPayload
 
 
 REGISTER_MAP: dict[int, type[RegisterBase[Any]]] = {
@@ -1862,4 +1888,5 @@ REGISTER_MAP: dict[int, type[RegisterBase[Any]]] = {
     149: HomingSlowStepInterval,
     150: HomingSearchDistance,
     151: HomingBackoff,
+    152: ResetStatus,
 }

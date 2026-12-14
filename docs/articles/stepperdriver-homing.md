@@ -21,7 +21,7 @@ The homing settings are arrays with one value per motor. Set them once, then wri
 | [`HomingState`] | Event. Bits 0-3: motors homed. Bits 4-7: motors homing now. | |
 | [`HomingConfig`] | Bits 0-1: digital input of the endstop. `0x10`: endstop at the positive end of travel. `0x20`: the sensor pulls the line low when triggered. | Input *n*, negative end, active high |
 | [`HomingStepInterval`] | Microseconds between pulses during the search and the backoff. | 100 |
-| [`HomingSlowStepInterval`] | Microseconds between pulses during the final approach. | 500 |
+| [`HomingSlowStepInterval`] | Microseconds between pulses during the final approach. Keep it at 400 or more for a stop within one pulse of the edge. | 500 |
 | [`HomingSearchDistance`] | Maximum pulses searched for the endstop. | 0 (homing is refused until this is set) |
 | [`HomingBackoff`] | Pulses moved away from the endstop before the final approach. | 800 |
 
@@ -34,7 +34,7 @@ Each motor homes on its own:
 1. If the endstop is already triggered, move away until it releases.
 2. Search toward the endstop at `HomingStepInterval`.
 3. Back off by `HomingBackoff` pulses.
-4. Approach again at `HomingSlowStepInterval`. The input interrupt catches the endstop edge, the motor stops at the next pulse, and that point becomes position 0.
+4. Approach again at `HomingSlowStepInterval`. The input interrupt catches the endstop edge, the motor stops about 300 µs later, and that point becomes position 0. At the default 500 µs that is the next pulse; at 100 µs it is 3 pulses past the edge, the same every time.
 
 Writing `HomeMotors` again while some motors are homing starts the new ones and leaves the others alone. A motor that is moving is stopped first.
 

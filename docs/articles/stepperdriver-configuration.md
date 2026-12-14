@@ -28,7 +28,10 @@ Set up the standard Harp [device pattern](https://harp-tech.org/articles/operato
 
 ## Configure interlock state
 
-The `StepperDriver` includes an external interlock terminal (labelled `Enable` on the device) designed for use with a safety switch. The interlock setting must be configured to enable the device.
+The `StepperDriver` includes an external interlock terminal (labelled `Enable` on the device) for a switch that turns the motors off. The interlock setting must be configured to enable the device.
+
+> [!IMPORTANT]
+> The interlock is handled by the firmware: it is a convenient way to turn the motors off, not a safety function. Whenever the connector stops matching [`InterlockEnabled`](xref:Harp.StepperDriver.InterlockEnabled), including straight after writing that register, every driver switches off at once, all motion and queued moves are cancelled, and the motors lose their homed state. The drivers that were enabled switch back on once the connector has matched again for 250 ms; [`DeviceState`](xref:Harp.StepperDriver.DeviceState) reports `Enabled` from then on. Configure `InterlockEnabled` before enabling the drivers.
 
 :::workflow
 ![StepperDriver Interlock](../workflows/stepperdriver-configuration-interlock.bonsai)
@@ -108,8 +111,26 @@ To disable the driver, set up a separate pipeline:
 
 Run the workflow and press <kbd>1</kbd> to enable the driver and <kbd>2</kbd> to disable the driver. When the driver is enabled, the LED above the driver connection on the device will blink red.
 
+`EnableDriver` is refused while the interlock does not permit the device, and for a driver with a latched fault (see `MotorRaisedError`). Disabling a driver also stops its motor, cancels any queued move and clears its homed state.
+
 > [!TIP]
 > To target multiple drivers, enter their names, separated by a comma, for the `EnableDriver` and `DisableDriver` properties (e.g. `Motor0`, `Motor1`).
+
+## Check why the device reset
+
+The firmware runs a watchdog. If the firmware stops running, or a motor keeps stepping while the firmware no longer controls its pulse count, the device resets within about 8 ms, which stops all step output. A reset takes about 5.5 s before the device answers again, and about 11 s when it follows a register save. Saving the registers also stops every motor first.
+
+After connecting, read [`ResetStatus`] to see why the device last reset:
+
+| Field | Meaning |
+|---|---|
+| `Cause` | 0: power-on or external reset. 1: requested (`ResetDevice`, or after a register save). 2: watchdog timeout, the firmware stopped running. 3: halt, a core time slot overran. 4: motion check, a step timer was no longer controlled by its pulse count. |
+| `FaultCount` | Resets with cause 2, 3 or 4 since power-on (stops at 255). |
+| `Stage` | Where the firmware last was before the reset; for cause 4, 16 × check + motor. The register description lists the codes. |
+| `Register` | The last register the firmware handled before the reset. |
+
+> [!IMPORTANT]
+> After a reset with cause 2, 3 or 4 the drivers stay off, even if an `EnableDriver` mask was saved, until `EnableDriver` is written again. Every reset loses the homed state, and after a fault the positions no longer match the stage: re-home the motors before moving them.
 
 <!--Reference Style Links -->
 [``BehaviorSubject`1``]: xref:Bonsai.Reactive.BehaviorSubject
@@ -130,3 +151,4 @@ Run the workflow and press <kbd>1</kbd> to enable the driver and <kbd>2</kbd> to
 [`PublishSubject`]: xref:Bonsai.Reactive.PublishSubject
 [`SubscribeSubject`]: xref:Bonsai.Expressions.SubscribeSubject
 [`Take`]: xref:Bonsai.Reactive.Take
+[`ResetStatus`]: xref:Harp.StepperDriver.ResetStatus

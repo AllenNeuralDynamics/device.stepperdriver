@@ -163,7 +163,8 @@ namespace Harp.StepperDriver
             { 148, typeof(HomingStepInterval) },
             { 149, typeof(HomingSlowStepInterval) },
             { 150, typeof(HomingSearchDistance) },
-            { 151, typeof(HomingBackoff) }
+            { 151, typeof(HomingBackoff) },
+            { 152, typeof(ResetStatus) }
         };
 
         /// <summary>
@@ -518,6 +519,7 @@ namespace Harp.StepperDriver
     /// <seealso cref="HomingSlowStepInterval"/>
     /// <seealso cref="HomingSearchDistance"/>
     /// <seealso cref="HomingBackoff"/>
+    /// <seealso cref="ResetStatus"/>
     [XmlInclude(typeof(EnableDriver))]
     [XmlInclude(typeof(DisableDriver))]
     [XmlInclude(typeof(EnableEncoders))]
@@ -620,6 +622,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(HomingSlowStepInterval))]
     [XmlInclude(typeof(HomingSearchDistance))]
     [XmlInclude(typeof(HomingBackoff))]
+    [XmlInclude(typeof(ResetStatus))]
     [Description("Filters register-specific messages reported by the StepperDriver device.")]
     public class FilterRegister : FilterRegisterBuilder, INamedElement, ICustomTypeDescriptor
     {
@@ -743,6 +746,7 @@ namespace Harp.StepperDriver
     /// <seealso cref="HomingSlowStepInterval"/>
     /// <seealso cref="HomingSearchDistance"/>
     /// <seealso cref="HomingBackoff"/>
+    /// <seealso cref="ResetStatus"/>
     [XmlInclude(typeof(EnableDriver))]
     [XmlInclude(typeof(DisableDriver))]
     [XmlInclude(typeof(EnableEncoders))]
@@ -845,6 +849,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(HomingSlowStepInterval))]
     [XmlInclude(typeof(HomingSearchDistance))]
     [XmlInclude(typeof(HomingBackoff))]
+    [XmlInclude(typeof(ResetStatus))]
     [XmlInclude(typeof(TimestampedEnableDriver))]
     [XmlInclude(typeof(TimestampedDisableDriver))]
     [XmlInclude(typeof(TimestampedEnableEncoders))]
@@ -947,6 +952,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(TimestampedHomingSlowStepInterval))]
     [XmlInclude(typeof(TimestampedHomingSearchDistance))]
     [XmlInclude(typeof(TimestampedHomingBackoff))]
+    [XmlInclude(typeof(TimestampedResetStatus))]
     [Description("Filters and selects specific messages reported by the StepperDriver device.")]
     public partial class Parse : ParseBuilder, INamedElement, ICustomTypeDescriptor
     {
@@ -1072,6 +1078,7 @@ namespace Harp.StepperDriver
     /// <seealso cref="HomingSlowStepInterval"/>
     /// <seealso cref="HomingSearchDistance"/>
     /// <seealso cref="HomingBackoff"/>
+    /// <seealso cref="ResetStatus"/>
     [XmlInclude(typeof(EnableDriver))]
     [XmlInclude(typeof(DisableDriver))]
     [XmlInclude(typeof(EnableEncoders))]
@@ -1174,6 +1181,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(HomingSlowStepInterval))]
     [XmlInclude(typeof(HomingSearchDistance))]
     [XmlInclude(typeof(HomingBackoff))]
+    [XmlInclude(typeof(ResetStatus))]
     [Description("Formats a sequence of values as specific StepperDriver register messages.")]
     public partial class Format : FormatBuilder, INamedElement, ICustomTypeDescriptor
     {
@@ -1192,10 +1200,13 @@ namespace Harp.StepperDriver
     }
 
     /// <summary>
-    /// Provides methods for manipulating EnableDriver register messages. Enables the driver for a
-    /// specific motor. If the driver is already enabled, the driver remains enabled.
+    /// Provides methods for manipulating EnableDriver register messages. Enables the drivers selected
+    /// in the bit-mask. If a driver is already enabled, it remains enabled. The write is refused while
+    /// the interlock connector does not match InterlockEnabled, or if a selected driver has a latched
+    /// fault (see MotorRaisedError). After the interlock permits the device again, the drivers switch
+    /// on only once it has matched for 250 ms (see DeviceState).
     /// </summary>
-    [Description("Enables the driver for a specific motor. If the driver is already enabled, the driver remains enabled.")]
+    [Description("Enables the drivers selected in the bit-mask. If a driver is already enabled, it remains enabled. The write is refused while the interlock connector does not match InterlockEnabled, or if a selected driver has a latched fault (see MotorRaisedError). After the interlock permits the device again, the drivers switch on only once it has matched for 250 ms (see DeviceState).")]
     public partial class EnableDriver
     {
         /// <summary>
@@ -1267,10 +1278,13 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Provides methods that return the timestamped payload of EnableDriver register messages. Enables
-    /// the driver for a specific motor. If the driver is already enabled, the driver remains enabled.
+    /// the drivers selected in the bit-mask. If a driver is already enabled, it remains enabled. The
+    /// write is refused while the interlock connector does not match InterlockEnabled, or if a selected
+    /// driver has a latched fault (see MotorRaisedError). After the interlock permits the device again,
+    /// the drivers switch on only once it has matched for 250 ms (see DeviceState).
     /// </summary>
     /// <seealso cref="EnableDriver"/>
-    [Description("Enables the driver for a specific motor. If the driver is already enabled, the driver remains enabled.")]
+    [Description("Enables the drivers selected in the bit-mask. If a driver is already enabled, it remains enabled. The write is refused while the interlock connector does not match InterlockEnabled, or if a selected driver has a latched fault (see MotorRaisedError). After the interlock permits the device again, the drivers switch on only once it has matched for 250 ms (see DeviceState).")]
     public partial class TimestampedEnableDriver : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(EnableDriver);
@@ -1294,9 +1308,10 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods for manipulating DisableDriver register messages. Disables the driver for a
     /// specific stepper motor, which prevents current from being sent to the motor or load. If the
-    /// driver is already disabled, the driver remains disabled.
+    /// driver is already disabled, the driver remains disabled. Also stops the motor, cancels any move
+    /// queued behind the current one, and clears its homed bit.
     /// </summary>
-    [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled.")]
+    [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled. Also stops the motor, cancels any move queued behind the current one, and clears its homed bit.")]
     public partial class DisableDriver
     {
         /// <summary>
@@ -1369,10 +1384,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods that return the timestamped payload of DisableDriver register messages.
     /// Disables the driver for a specific stepper motor, which prevents current from being sent to the
-    /// motor or load. If the driver is already disabled, the driver remains disabled.
+    /// motor or load. If the driver is already disabled, the driver remains disabled. Also stops the
+    /// motor, cancels any move queued behind the current one, and clears its homed bit.
     /// </summary>
     /// <seealso cref="DisableDriver"/>
-    [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled.")]
+    [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled. Also stops the motor, cancels any move queued behind the current one, and clears its homed bit.")]
     public partial class TimestampedDisableDriver : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(DisableDriver);
@@ -5199,9 +5215,14 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Provides methods for manipulating InterlockEnabled register messages. Configures the external
-    /// interlock connector state required for the device to be enabled.
+    /// interlock connector state (Open or Closed) that permits the drivers to be on. The interlock is a
+    /// firmware switch for turning the motors off, not a safety function. Whenever the connector stops
+    /// matching this setting, including straight after a write to this register, every driver switches
+    /// off at once, all motion and queued moves are cancelled, and the homed bits clear. The drivers
+    /// that were enabled switch back on once the connector has matched again for 250 ms, except any
+    /// with a latched fault.
     /// </summary>
-    [Description("Configures the external interlock connector state required for the device to be enabled.")]
+    [Description("Configures the external interlock connector state (Open or Closed) that permits the drivers to be on. The interlock is a firmware switch for turning the motors off, not a safety function. Whenever the connector stops matching this setting, including straight after a write to this register, every driver switches off at once, all motion and queued moves are cancelled, and the homed bits clear. The drivers that were enabled switch back on once the connector has matched again for 250 ms, except any with a latched fault.")]
     public partial class InterlockEnabled
     {
         /// <summary>
@@ -5273,10 +5294,15 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Provides methods that return the timestamped payload of InterlockEnabled register messages.
-    /// Configures the external interlock connector state required for the device to be enabled.
+    /// Configures the external interlock connector state (Open or Closed) that permits the drivers to
+    /// be on. The interlock is a firmware switch for turning the motors off, not a safety function.
+    /// Whenever the connector stops matching this setting, including straight after a write to this
+    /// register, every driver switches off at once, all motion and queued moves are cancelled, and the
+    /// homed bits clear. The drivers that were enabled switch back on once the connector has matched
+    /// again for 250 ms, except any with a latched fault.
     /// </summary>
     /// <seealso cref="InterlockEnabled"/>
-    [Description("Configures the external interlock connector state required for the device to be enabled.")]
+    [Description("Configures the external interlock connector state (Open or Closed) that permits the drivers to be on. The interlock is a firmware switch for turning the motors off, not a safety function. Whenever the connector stops matching this setting, including straight after a write to this register, every driver switches off at once, all motion and queued moves are cancelled, and the homed bits clear. The drivers that were enabled switch back on once the connector has matched again for 250 ms, except any with a latched fault.")]
     public partial class TimestampedInterlockEnabled : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(InterlockEnabled);
@@ -5940,9 +5966,10 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Provides methods for manipulating DeviceState register messages. Contains the state of the
-    /// device.
+    /// device. Enabled means the interlock permits the device and has done so for 250 ms, so enabled
+    /// drivers may be on; Disabled means every driver is off. An event is sent on each change.
     /// </summary>
-    [Description("Contains the state of the device.")]
+    [Description("Contains the state of the device. Enabled means the interlock permits the device and has done so for 250 ms, so enabled drivers may be on; Disabled means every driver is off. An event is sent on each change.")]
     public partial class DeviceState
     {
         /// <summary>
@@ -6014,10 +6041,12 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Provides methods that return the timestamped payload of DeviceState register messages. Contains
-    /// the state of the device.
+    /// the state of the device. Enabled means the interlock permits the device and has done so for 250
+    /// ms, so enabled drivers may be on; Disabled means every driver is off. An event is sent on each
+    /// change.
     /// </summary>
     /// <seealso cref="DeviceState"/>
-    [Description("Contains the state of the device.")]
+    [Description("Contains the state of the device. Enabled means the interlock permits the device and has done so for 250 ms, so enabled drivers may be on; Disabled means every driver is off. An event is sent on each change.")]
     public partial class TimestampedDeviceState : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(DeviceState);
@@ -8666,9 +8695,13 @@ namespace Harp.StepperDriver
     /// at the step interval (us) given by this array, without acceleration ramp; the sign gives the
     /// direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a
     /// direction change stops the motor before reversing, travel limits are honoured, and the write is
-    /// refused if the pulse rates of all moving motors would exceed the CPU budget.
+    /// refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above
+    /// 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any
+    /// motor changes, so a refused write changes no motor, and the motors that start are admitted to
+    /// the CPU budget together. A motor that is homing must be given 0, which leaves its homing
+    /// running; any other value for it refuses the write.
     /// </summary>
-    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget.")]
+    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, so a refused write changes no motor, and the motors that start are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its homing running; any other value for it refuses the write.")]
     public partial class StepRelative
     {
         /// <summary>
@@ -8765,9 +8798,13 @@ namespace Harp.StepperDriver
     /// the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect
     /// within 1 ms, a direction change stops the motor before reversing, travel limits are honoured,
     /// and the write is refused if the pulse rates of all moving motors would exceed the CPU budget.
+    /// Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are
+    /// checked before any motor changes, so a refused write changes no motor, and the motors that start
+    /// are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves
+    /// its homing running; any other value for it refuses the write.
     /// </summary>
     /// <seealso cref="StepRelative"/>
-    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget.")]
+    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, so a refused write changes no motor, and the motors that start are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its homing running; any other value for it refuses the write.")]
     public partial class TimestampedStepRelative : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(StepRelative);
@@ -8791,9 +8828,10 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods for manipulating Motor0StepRelative register messages. Runs motor 0
     /// continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
-    [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class Motor0StepRelative
     {
         /// <summary>
@@ -8865,10 +8903,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods that return the timestamped payload of Motor0StepRelative register messages.
     /// Runs motor 0 continuously at the step interval (us) given by this register, without acceleration
-    /// ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See
+    /// StepRelative for the firmware 1.0 behaviour.
     /// </summary>
     /// <seealso cref="Motor0StepRelative"/>
-    [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class TimestampedMotor0StepRelative : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(Motor0StepRelative);
@@ -8892,9 +8931,10 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods for manipulating Motor1StepRelative register messages. Runs motor 1
     /// continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
-    [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class Motor1StepRelative
     {
         /// <summary>
@@ -8966,10 +9006,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods that return the timestamped payload of Motor1StepRelative register messages.
     /// Runs motor 1 continuously at the step interval (us) given by this register, without acceleration
-    /// ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See
+    /// StepRelative for the firmware 1.0 behaviour.
     /// </summary>
     /// <seealso cref="Motor1StepRelative"/>
-    [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class TimestampedMotor1StepRelative : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(Motor1StepRelative);
@@ -8993,9 +9034,10 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods for manipulating Motor2StepRelative register messages. Runs motor 2
     /// continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
-    [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class Motor2StepRelative
     {
         /// <summary>
@@ -9067,10 +9109,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods that return the timestamped payload of Motor2StepRelative register messages.
     /// Runs motor 2 continuously at the step interval (us) given by this register, without acceleration
-    /// ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See
+    /// StepRelative for the firmware 1.0 behaviour.
     /// </summary>
     /// <seealso cref="Motor2StepRelative"/>
-    [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class TimestampedMotor2StepRelative : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(Motor2StepRelative);
@@ -9094,9 +9137,10 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods for manipulating Motor3StepRelative register messages. Runs motor 3
     /// continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
-    [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class Motor3StepRelative
     {
         /// <summary>
@@ -9168,10 +9212,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods that return the timestamped payload of Motor3StepRelative register messages.
     /// Runs motor 3 continuously at the step interval (us) given by this register, without acceleration
-    /// ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See
+    /// StepRelative for the firmware 1.0 behaviour.
     /// </summary>
     /// <seealso cref="Motor3StepRelative"/>
-    [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class TimestampedMotor3StepRelative : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(Motor3StepRelative);
@@ -9194,9 +9239,10 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Provides methods for manipulating StopMotors register messages. Stops the motors selected in the
-    /// bit-mask immediately.
+    /// bit-mask at the next pulse. Also cancels homing and any move queued behind the current one, so
+    /// nothing starts after the stop.
     /// </summary>
-    [Description("Stops the motors selected in the bit-mask immediately.")]
+    [Description("Stops the motors selected in the bit-mask at the next pulse. Also cancels homing and any move queued behind the current one, so nothing starts after the stop.")]
     public partial class StopMotors
     {
         /// <summary>
@@ -9268,10 +9314,11 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Provides methods that return the timestamped payload of StopMotors register messages. Stops the
-    /// motors selected in the bit-mask immediately.
+    /// motors selected in the bit-mask at the next pulse. Also cancels homing and any move queued
+    /// behind the current one, so nothing starts after the stop.
     /// </summary>
     /// <seealso cref="StopMotors"/>
-    [Description("Stops the motors selected in the bit-mask immediately.")]
+    [Description("Stops the motors selected in the bit-mask at the next pulse. Also cancels homing and any move queued behind the current one, so nothing starts after the stop.")]
     public partial class TimestampedStopMotors : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(StopMotors);
@@ -9800,9 +9847,9 @@ namespace Harp.StepperDriver
     /// Provides methods for manipulating TriggerQuickMovement register messages. Triggers a quick
     /// movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same
     /// trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget
-    /// (see Motor0Acceleration).
+    /// (see Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses per second.
     /// </summary>
-    [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration).")]
+    [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses per second.")]
     public partial class TriggerQuickMovement
     {
         /// <summary>
@@ -9876,10 +9923,11 @@ namespace Harp.StepperDriver
     /// Provides methods that return the timestamped payload of TriggerQuickMovement register messages.
     /// Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0
     /// this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would
-    /// exceed the CPU budget (see Motor0Acceleration).
+    /// exceed the CPU budget (see Motor0Acceleration), or if the nominal or initial speed is above
+    /// 100000 pulses per second.
     /// </summary>
     /// <seealso cref="TriggerQuickMovement"/>
-    [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration).")]
+    [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses per second.")]
     public partial class TimestampedTriggerQuickMovement : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(TriggerQuickMovement);
@@ -11800,11 +11848,13 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Provides methods for manipulating HomingSlowStepInterval register messages. Time between pulses,
-    /// in microseconds, for the final approach to the endstop (default 500). The motor always stops
-    /// within one pulse of the sensor edge, but at speed the carriage leads the step count by up to
-    /// tens of pulses, so a slow final approach is what makes position 0 repeatable.
+    /// in microseconds, for the final approach to the endstop (default 500). The motor stops about 300
+    /// us after the sensor edge, so the stop lands within one pulse of the edge at 400 us and above,
+    /// but 3 pulses past it at 100 us (measured; the offset is the same every time). At speed the
+    /// carriage also leads the step count by up to tens of pulses, so a slow final approach is what
+    /// makes position 0 repeatable.
     /// </summary>
-    [Description("Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor always stops within one pulse of the sensor edge, but at speed the carriage leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable.")]
+    [Description("Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor stops about 300 us after the sensor edge, so the stop lands within one pulse of the edge at 400 us and above, but 3 pulses past it at 100 us (measured; the offset is the same every time). At speed the carriage also leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable.")]
     public partial class HomingSlowStepInterval
     {
         /// <summary>
@@ -11898,12 +11948,13 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Provides methods that return the timestamped payload of HomingSlowStepInterval register
     /// messages. Time between pulses, in microseconds, for the final approach to the endstop (default
-    /// 500). The motor always stops within one pulse of the sensor edge, but at speed the carriage
-    /// leads the step count by up to tens of pulses, so a slow final approach is what makes position 0
-    /// repeatable.
+    /// 500). The motor stops about 300 us after the sensor edge, so the stop lands within one pulse of
+    /// the edge at 400 us and above, but 3 pulses past it at 100 us (measured; the offset is the same
+    /// every time). At speed the carriage also leads the step count by up to tens of pulses, so a slow
+    /// final approach is what makes position 0 repeatable.
     /// </summary>
     /// <seealso cref="HomingSlowStepInterval"/>
-    [Description("Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor always stops within one pulse of the sensor edge, but at speed the carriage leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable.")]
+    [Description("Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor stops about 300 us after the sensor edge, so the stop lands within one pulse of the edge at 400 us and above, but 3 pulses past it at 100 us (measured; the offset is the same every time). At speed the carriage also leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable.")]
     public partial class TimestampedHomingSlowStepInterval : ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(HomingSlowStepInterval);
@@ -12179,6 +12230,134 @@ namespace Harp.StepperDriver
     }
 
     /// <summary>
+    /// Provides methods for manipulating ResetStatus register messages. Why the device last started,
+    /// kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets
+    /// within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause
+    /// 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes
+    /// EnableDriver again. Positions and homing are lost in any reset, so re-home after one.
+    /// </summary>
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    public partial class ResetStatus
+    {
+        /// <summary>
+        /// Represents the address of the <see cref="ResetStatus"/> register. This field is constant.
+        /// </summary>
+        public const int Address = 152;
+
+        /// <summary>
+        /// Represents the payload type of the <see cref="ResetStatus"/> register. This field is constant.
+        /// </summary>
+        public const PayloadType RegisterType = PayloadType.U8;
+
+        /// <summary>
+        /// Represents the length of the <see cref="ResetStatus"/> register. This field is constant.
+        /// </summary>
+        public const int RegisterLength = 4;
+
+        static ResetStatusPayload ParsePayload(byte[] payload)
+        {
+            ResetStatusPayload result;
+            result.Cause = payload[0];
+            result.FaultCount = payload[1];
+            result.Stage = payload[2];
+            result.Register = payload[3];
+            return result;
+        }
+
+        static byte[] FormatPayload(ResetStatusPayload value)
+        {
+            byte[] result;
+            result = new byte[4];
+            result[0] = value.Cause;
+            result[1] = value.FaultCount;
+            result[2] = value.Stage;
+            result[3] = value.Register;
+            return result;
+        }
+
+        /// <summary>
+        /// Returns the payload of the specified <see cref="ResetStatus"/> register message.
+        /// </summary>
+        /// <param name="message">A <see cref="HarpMessage"/> object representing the register message.</param>
+        /// <returns>A value representing the message payload.</returns>
+        public static ResetStatusPayload GetPayload(HarpMessage message)
+        {
+            return ParsePayload(message.GetPayloadArray<byte>());
+        }
+
+        /// <summary>
+        /// Returns the timestamped payload of the specified <see cref="ResetStatus"/> register message.
+        /// </summary>
+        /// <param name="message">A <see cref="HarpMessage"/> object representing the register message.</param>
+        /// <returns>A value representing the timestamped message payload.</returns>
+        public static Timestamped<ResetStatusPayload> GetTimestampedPayload(HarpMessage message)
+        {
+            var (payload, timestamp) = message.GetTimestampedPayloadArray<byte>();
+            return Timestamped.Create(ParsePayload(payload), timestamp);
+        }
+
+        /// <summary>
+        /// Returns a Harp message for the <see cref="ResetStatus"/> register.
+        /// </summary>
+        /// <param name="messageType">The type of the Harp message.</param>
+        /// <param name="value">The payload of the message.</param>
+        /// <returns>
+        /// A <see cref="HarpMessage"/> object for the <see cref="ResetStatus"/> register
+        /// with the specified message type and payload.
+        /// </returns>
+        public static HarpMessage FromPayload(MessageType messageType, ResetStatusPayload value)
+        {
+            return HarpMessage.FromByte(Address, messageType, FormatPayload(value));
+        }
+
+        /// <summary>
+        /// Returns a timestamped Harp message for the <see cref="ResetStatus"/>
+        /// register.
+        /// </summary>
+        /// <param name="timestamp">The timestamp of the message, in seconds.</param>
+        /// <param name="messageType">The type of the Harp message.</param>
+        /// <param name="value">The payload of the message.</param>
+        /// <returns>
+        /// A <see cref="HarpMessage"/> object for the <see cref="ResetStatus"/> register
+        /// with the specified message type, timestamp, and payload.
+        /// </returns>
+        public static HarpMessage FromPayload(double timestamp, MessageType messageType, ResetStatusPayload value)
+        {
+            return HarpMessage.FromByte(Address, timestamp, messageType, FormatPayload(value));
+        }
+    }
+
+    /// <summary>
+    /// Provides methods that return the timestamped payload of ResetStatus register messages. Why the
+    /// device last started, kept across resets. The firmware is watched by a watchdog: if it stops
+    /// running, the board resets within milliseconds and every motor stops. After a watchdog, halt or
+    /// motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until
+    /// the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after
+    /// one.
+    /// </summary>
+    /// <seealso cref="ResetStatus"/>
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    public partial class TimestampedResetStatus : ITimestampedRegister
+    {
+        Type ITimestampedRegister.RegisterType => typeof(ResetStatus);
+
+        /// <summary>
+        /// Represents the address of the <see cref="ResetStatus"/> register. This field is constant.
+        /// </summary>
+        public const int Address = ResetStatus.Address;
+
+        /// <summary>
+        /// Returns the timestamped payload of the specified <see cref="ResetStatus"/> register message.
+        /// </summary>
+        /// <param name="message">A <see cref="HarpMessage"/> object representing the register message.</param>
+        /// <returns>A value representing the timestamped message payload.</returns>
+        public static Timestamped<ResetStatusPayload> GetPayload(HarpMessage message)
+        {
+            return ResetStatus.GetTimestampedPayload(message);
+        }
+    }
+
+    /// <summary>
     /// Represents an operator that creates standard messages for the
     /// StepperDriver device.
     /// </summary>
@@ -12284,6 +12463,7 @@ namespace Harp.StepperDriver
     /// <seealso cref="CreateHomingSlowStepIntervalPayload"/>
     /// <seealso cref="CreateHomingSearchDistancePayload"/>
     /// <seealso cref="CreateHomingBackoffPayload"/>
+    /// <seealso cref="CreateResetStatusPayload"/>
     [XmlInclude(typeof(CreateEnableDriverPayload))]
     [XmlInclude(typeof(CreateDisableDriverPayload))]
     [XmlInclude(typeof(CreateEnableEncodersPayload))]
@@ -12386,6 +12566,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(CreateHomingSlowStepIntervalPayload))]
     [XmlInclude(typeof(CreateHomingSearchDistancePayload))]
     [XmlInclude(typeof(CreateHomingBackoffPayload))]
+    [XmlInclude(typeof(CreateResetStatusPayload))]
     [XmlInclude(typeof(CreateTimestampedEnableDriverPayload))]
     [XmlInclude(typeof(CreateTimestampedDisableDriverPayload))]
     [XmlInclude(typeof(CreateTimestampedEnableEncodersPayload))]
@@ -12488,6 +12669,7 @@ namespace Harp.StepperDriver
     [XmlInclude(typeof(CreateTimestampedHomingSlowStepIntervalPayload))]
     [XmlInclude(typeof(CreateTimestampedHomingSearchDistancePayload))]
     [XmlInclude(typeof(CreateTimestampedHomingBackoffPayload))]
+    [XmlInclude(typeof(CreateTimestampedResetStatusPayload))]
     [Description("Creates standard messages for the StepperDriver device.")]
     public partial class CreateMessage : CreateMessageBuilder, INamedElement, ICustomTypeDescriptor
     {
@@ -12508,20 +12690,26 @@ namespace Harp.StepperDriver
     }
 
     /// <summary>
-    /// Represents an operator that creates EnableDriver register messages. Enables the driver for a
-    /// specific motor. If the driver is already enabled, the driver remains enabled.
+    /// Represents an operator that creates EnableDriver register messages. Enables the drivers selected
+    /// in the bit-mask. If a driver is already enabled, it remains enabled. The write is refused while
+    /// the interlock connector does not match InterlockEnabled, or if a selected driver has a latched
+    /// fault (see MotorRaisedError). After the interlock permits the device again, the drivers switch
+    /// on only once it has matched for 250 ms (see DeviceState).
     /// </summary>
     [DisplayName("EnableDriverPayload")]
-    [Description("Enables the driver for a specific motor. If the driver is already enabled, the driver remains enabled.")]
+    [Description("Enables the drivers selected in the bit-mask. If a driver is already enabled, it remains enabled. The write is refused while the interlock connector does not match InterlockEnabled, or if a selected driver has a latched fault (see MotorRaisedError). After the interlock permits the device again, the drivers switch on only once it has matched for 250 ms (see DeviceState).")]
     public partial class CreateEnableDriverPayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(EnableDriver);
 
         /// <summary>
-        /// Gets or sets the value for the EnableDriver register. Enables the driver for a specific motor.
-        /// If the driver is already enabled, the driver remains enabled.
+        /// Gets or sets the value for the EnableDriver register. Enables the drivers selected in the
+        /// bit-mask. If a driver is already enabled, it remains enabled. The write is refused while the
+        /// interlock connector does not match InterlockEnabled, or if a selected driver has a latched fault
+        /// (see MotorRaisedError). After the interlock permits the device again, the drivers switch on only
+        /// once it has matched for 250 ms (see DeviceState).
         /// </summary>
-        [Description("Enables the driver for a specific motor. If the driver is already enabled, the driver remains enabled.")]
+        [Description("Enables the drivers selected in the bit-mask. If a driver is already enabled, it remains enabled. The write is refused while the interlock connector does not match InterlockEnabled, or if a selected driver has a latched fault (see MotorRaisedError). After the interlock permits the device again, the drivers switch on only once it has matched for 250 ms (see DeviceState).")]
         public StepperMotors EnableDriver { get; set; }
 
         /// <summary>
@@ -12546,10 +12734,13 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Represents an operator that creates timestamped EnableDriver register messages. Enables the
-    /// driver for a specific motor. If the driver is already enabled, the driver remains enabled.
+    /// drivers selected in the bit-mask. If a driver is already enabled, it remains enabled. The write
+    /// is refused while the interlock connector does not match InterlockEnabled, or if a selected
+    /// driver has a latched fault (see MotorRaisedError). After the interlock permits the device again,
+    /// the drivers switch on only once it has matched for 250 ms (see DeviceState).
     /// </summary>
     [DisplayName("TimestampedEnableDriverPayload")]
-    [Description("Enables the driver for a specific motor. If the driver is already enabled, the driver remains enabled.")]
+    [Description("Enables the drivers selected in the bit-mask. If a driver is already enabled, it remains enabled. The write is refused while the interlock connector does not match InterlockEnabled, or if a selected driver has a latched fault (see MotorRaisedError). After the interlock permits the device again, the drivers switch on only once it has matched for 250 ms (see DeviceState).")]
     public partial class CreateTimestampedEnableDriverPayload : CreateEnableDriverPayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(EnableDriver);
@@ -12569,10 +12760,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates DisableDriver register messages. Disables the driver for a
     /// specific stepper motor, which prevents current from being sent to the motor or load. If the
-    /// driver is already disabled, the driver remains disabled.
+    /// driver is already disabled, the driver remains disabled. Also stops the motor, cancels any move
+    /// queued behind the current one, and clears its homed bit.
     /// </summary>
     [DisplayName("DisableDriverPayload")]
-    [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled.")]
+    [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled. Also stops the motor, cancels any move queued behind the current one, and clears its homed bit.")]
     public partial class CreateDisableDriverPayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(DisableDriver);
@@ -12580,9 +12772,10 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Gets or sets the value for the DisableDriver register. Disables the driver for a specific
         /// stepper motor, which prevents current from being sent to the motor or load. If the driver is
-        /// already disabled, the driver remains disabled.
+        /// already disabled, the driver remains disabled. Also stops the motor, cancels any move queued
+        /// behind the current one, and clears its homed bit.
         /// </summary>
-        [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled.")]
+        [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled. Also stops the motor, cancels any move queued behind the current one, and clears its homed bit.")]
         public StepperMotors DisableDriver { get; set; }
 
         /// <summary>
@@ -12608,10 +12801,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates timestamped DisableDriver register messages. Disables the
     /// driver for a specific stepper motor, which prevents current from being sent to the motor or
-    /// load. If the driver is already disabled, the driver remains disabled.
+    /// load. If the driver is already disabled, the driver remains disabled. Also stops the motor,
+    /// cancels any move queued behind the current one, and clears its homed bit.
     /// </summary>
     [DisplayName("TimestampedDisableDriverPayload")]
-    [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled.")]
+    [Description("Disables the driver for a specific stepper motor, which prevents current from being sent to the motor or load. If the driver is already disabled, the driver remains disabled. Also stops the motor, cancels any move queued behind the current one, and clears its homed bit.")]
     public partial class CreateTimestampedDisableDriverPayload : CreateDisableDriverPayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(DisableDriver);
@@ -14930,19 +15124,29 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Represents an operator that creates InterlockEnabled register messages. Configures the external
-    /// interlock connector state required for the device to be enabled.
+    /// interlock connector state (Open or Closed) that permits the drivers to be on. The interlock is a
+    /// firmware switch for turning the motors off, not a safety function. Whenever the connector stops
+    /// matching this setting, including straight after a write to this register, every driver switches
+    /// off at once, all motion and queued moves are cancelled, and the homed bits clear. The drivers
+    /// that were enabled switch back on once the connector has matched again for 250 ms, except any
+    /// with a latched fault.
     /// </summary>
     [DisplayName("InterlockEnabledPayload")]
-    [Description("Configures the external interlock connector state required for the device to be enabled.")]
+    [Description("Configures the external interlock connector state (Open or Closed) that permits the drivers to be on. The interlock is a firmware switch for turning the motors off, not a safety function. Whenever the connector stops matching this setting, including straight after a write to this register, every driver switches off at once, all motion and queued moves are cancelled, and the homed bits clear. The drivers that were enabled switch back on once the connector has matched again for 250 ms, except any with a latched fault.")]
     public partial class CreateInterlockEnabledPayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(InterlockEnabled);
 
         /// <summary>
         /// Gets or sets the value for the InterlockEnabled register. Configures the external interlock
-        /// connector state required for the device to be enabled.
+        /// connector state (Open or Closed) that permits the drivers to be on. The interlock is a firmware
+        /// switch for turning the motors off, not a safety function. Whenever the connector stops matching
+        /// this setting, including straight after a write to this register, every driver switches off at
+        /// once, all motion and queued moves are cancelled, and the homed bits clear. The drivers that were
+        /// enabled switch back on once the connector has matched again for 250 ms, except any with a
+        /// latched fault.
         /// </summary>
-        [Description("Configures the external interlock connector state required for the device to be enabled.")]
+        [Description("Configures the external interlock connector state (Open or Closed) that permits the drivers to be on. The interlock is a firmware switch for turning the motors off, not a safety function. Whenever the connector stops matching this setting, including straight after a write to this register, every driver switches off at once, all motion and queued moves are cancelled, and the homed bits clear. The drivers that were enabled switch back on once the connector has matched again for 250 ms, except any with a latched fault.")]
         public InterlockEnabledConfig InterlockEnabled { get; set; }
 
         /// <summary>
@@ -14967,10 +15171,15 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Represents an operator that creates timestamped InterlockEnabled register messages. Configures
-    /// the external interlock connector state required for the device to be enabled.
+    /// the external interlock connector state (Open or Closed) that permits the drivers to be on. The
+    /// interlock is a firmware switch for turning the motors off, not a safety function. Whenever the
+    /// connector stops matching this setting, including straight after a write to this register, every
+    /// driver switches off at once, all motion and queued moves are cancelled, and the homed bits
+    /// clear. The drivers that were enabled switch back on once the connector has matched again for 250
+    /// ms, except any with a latched fault.
     /// </summary>
     [DisplayName("TimestampedInterlockEnabledPayload")]
-    [Description("Configures the external interlock connector state required for the device to be enabled.")]
+    [Description("Configures the external interlock connector state (Open or Closed) that permits the drivers to be on. The interlock is a firmware switch for turning the motors off, not a safety function. Whenever the connector stops matching this setting, including straight after a write to this register, every driver switches off at once, all motion and queued moves are cancelled, and the homed bits clear. The drivers that were enabled switch back on once the connector has matched again for 250 ms, except any with a latched fault.")]
     public partial class CreateTimestampedInterlockEnabledPayload : CreateInterlockEnabledPayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(InterlockEnabled);
@@ -15376,18 +15585,21 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Represents an operator that creates DeviceState register messages. Contains the state of the
-    /// device.
+    /// device. Enabled means the interlock permits the device and has done so for 250 ms, so enabled
+    /// drivers may be on; Disabled means every driver is off. An event is sent on each change.
     /// </summary>
     [DisplayName("DeviceStatePayload")]
-    [Description("Contains the state of the device.")]
+    [Description("Contains the state of the device. Enabled means the interlock permits the device and has done so for 250 ms, so enabled drivers may be on; Disabled means every driver is off. An event is sent on each change.")]
     public partial class CreateDeviceStatePayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(DeviceState);
 
         /// <summary>
-        /// Gets or sets the value for the DeviceState register. Contains the state of the device.
+        /// Gets or sets the value for the DeviceState register. Contains the state of the device. Enabled
+        /// means the interlock permits the device and has done so for 250 ms, so enabled drivers may be on;
+        /// Disabled means every driver is off. An event is sent on each change.
         /// </summary>
-        [Description("Contains the state of the device.")]
+        [Description("Contains the state of the device. Enabled means the interlock permits the device and has done so for 250 ms, so enabled drivers may be on; Disabled means every driver is off. An event is sent on each change.")]
         public DeviceStateMode DeviceState { get; set; }
 
         /// <summary>
@@ -15412,10 +15624,12 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Represents an operator that creates timestamped DeviceState register messages. Contains the
-    /// state of the device.
+    /// state of the device. Enabled means the interlock permits the device and has done so for 250 ms,
+    /// so enabled drivers may be on; Disabled means every driver is off. An event is sent on each
+    /// change.
     /// </summary>
     [DisplayName("TimestampedDeviceStatePayload")]
-    [Description("Contains the state of the device.")]
+    [Description("Contains the state of the device. Enabled means the interlock permits the device and has done so for 250 ms, so enabled drivers may be on; Disabled means every driver is off. An event is sent on each change.")]
     public partial class CreateTimestampedDeviceStatePayload : CreateDeviceStatePayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(DeviceState);
@@ -17092,10 +17306,14 @@ namespace Harp.StepperDriver
     /// at the step interval (us) given by this array, without acceleration ramp; the sign gives the
     /// direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a
     /// direction change stops the motor before reversing, travel limits are honoured, and the write is
-    /// refused if the pulse rates of all moving motors would exceed the CPU budget.
+    /// refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above
+    /// 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any
+    /// motor changes, so a refused write changes no motor, and the motors that start are admitted to
+    /// the CPU budget together. A motor that is homing must be given 0, which leaves its homing
+    /// running; any other value for it refuses the write.
     /// </summary>
     [DisplayName("StepRelativePayload")]
-    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget.")]
+    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, so a refused write changes no motor, and the motors that start are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its homing running; any other value for it refuses the write.")]
     public partial class CreateStepRelativePayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(StepRelative);
@@ -17158,10 +17376,14 @@ namespace Harp.StepperDriver
     /// continuously at the step interval (us) given by this array, without acceleration ramp; the sign
     /// gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1
     /// ms, a direction change stops the motor before reversing, travel limits are honoured, and the
-    /// write is refused if the pulse rates of all moving motors would exceed the CPU budget.
+    /// write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals
+    /// above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked
+    /// before any motor changes, so a refused write changes no motor, and the motors that start are
+    /// admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its
+    /// homing running; any other value for it refuses the write.
     /// </summary>
     [DisplayName("TimestampedStepRelativePayload")]
-    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget.")]
+    [Description("Runs all motors continuously at the step interval (us) given by this array, without acceleration ramp; the sign gives the direction and 0 stops. Since firmware 1.0 speed changes and stops take effect within 1 ms, a direction change stops the motor before reversing, travel limits are honoured, and the write is refused if the pulse rates of all moving motors would exceed the CPU budget. Intervals above 16000 us are refused, and 1-9 us stops the motor like 0. All four values are checked before any motor changes, so a refused write changes no motor, and the motors that start are admitted to the CPU budget together. A motor that is homing must be given 0, which leaves its homing running; any other value for it refuses the write.")]
     public partial class CreateTimestampedStepRelativePayload : CreateStepRelativePayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(StepRelative);
@@ -17181,10 +17403,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates Motor0StepRelative register messages. Runs motor 0
     /// continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
     [DisplayName("Motor0StepRelativePayload")]
-    [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class CreateMotor0StepRelativePayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(Motor0StepRelative);
@@ -17192,9 +17415,10 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Gets or sets the value for the Motor0StepRelative register. Runs motor 0 continuously at the
         /// step interval (us) given by this register, without acceleration ramp. The sign gives the
-        /// direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+        /// direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware
+        /// 1.0 behaviour.
         /// </summary>
-        [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+        [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
         public int Motor0StepRelative { get; set; }
 
         /// <summary>
@@ -17220,10 +17444,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates timestamped Motor0StepRelative register messages. Runs motor
     /// 0 continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
     [DisplayName("TimestampedMotor0StepRelativePayload")]
-    [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 0 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class CreateTimestampedMotor0StepRelativePayload : CreateMotor0StepRelativePayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(Motor0StepRelative);
@@ -17243,10 +17468,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates Motor1StepRelative register messages. Runs motor 1
     /// continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
     [DisplayName("Motor1StepRelativePayload")]
-    [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class CreateMotor1StepRelativePayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(Motor1StepRelative);
@@ -17254,9 +17480,10 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Gets or sets the value for the Motor1StepRelative register. Runs motor 1 continuously at the
         /// step interval (us) given by this register, without acceleration ramp. The sign gives the
-        /// direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+        /// direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware
+        /// 1.0 behaviour.
         /// </summary>
-        [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+        [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
         public int Motor1StepRelative { get; set; }
 
         /// <summary>
@@ -17282,10 +17509,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates timestamped Motor1StepRelative register messages. Runs motor
     /// 1 continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
     [DisplayName("TimestampedMotor1StepRelativePayload")]
-    [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 1 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class CreateTimestampedMotor1StepRelativePayload : CreateMotor1StepRelativePayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(Motor1StepRelative);
@@ -17305,10 +17533,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates Motor2StepRelative register messages. Runs motor 2
     /// continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
     [DisplayName("Motor2StepRelativePayload")]
-    [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class CreateMotor2StepRelativePayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(Motor2StepRelative);
@@ -17316,9 +17545,10 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Gets or sets the value for the Motor2StepRelative register. Runs motor 2 continuously at the
         /// step interval (us) given by this register, without acceleration ramp. The sign gives the
-        /// direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+        /// direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware
+        /// 1.0 behaviour.
         /// </summary>
-        [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+        [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
         public int Motor2StepRelative { get; set; }
 
         /// <summary>
@@ -17344,10 +17574,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates timestamped Motor2StepRelative register messages. Runs motor
     /// 2 continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
     [DisplayName("TimestampedMotor2StepRelativePayload")]
-    [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 2 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class CreateTimestampedMotor2StepRelativePayload : CreateMotor2StepRelativePayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(Motor2StepRelative);
@@ -17367,10 +17598,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates Motor3StepRelative register messages. Runs motor 3
     /// continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
     [DisplayName("Motor3StepRelativePayload")]
-    [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class CreateMotor3StepRelativePayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(Motor3StepRelative);
@@ -17378,9 +17610,10 @@ namespace Harp.StepperDriver
         /// <summary>
         /// Gets or sets the value for the Motor3StepRelative register. Runs motor 3 continuously at the
         /// step interval (us) given by this register, without acceleration ramp. The sign gives the
-        /// direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+        /// direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware
+        /// 1.0 behaviour.
         /// </summary>
-        [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+        [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
         public int Motor3StepRelative { get; set; }
 
         /// <summary>
@@ -17406,10 +17639,11 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates timestamped Motor3StepRelative register messages. Runs motor
     /// 3 continuously at the step interval (us) given by this register, without acceleration ramp. The
-    /// sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.
+    /// sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for
+    /// the firmware 1.0 behaviour.
     /// </summary>
     [DisplayName("TimestampedMotor3StepRelativePayload")]
-    [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. See StepRelative for the firmware 1.0 behaviour.")]
+    [Description("Runs motor 3 continuously at the step interval (us) given by this register, without acceleration ramp. The sign gives the direction and 0 stops. Intervals above 16000 us are refused. See StepRelative for the firmware 1.0 behaviour.")]
     public partial class CreateTimestampedMotor3StepRelativePayload : CreateMotor3StepRelativePayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(Motor3StepRelative);
@@ -17428,19 +17662,21 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Represents an operator that creates StopMotors register messages. Stops the motors selected in
-    /// the bit-mask immediately.
+    /// the bit-mask at the next pulse. Also cancels homing and any move queued behind the current one,
+    /// so nothing starts after the stop.
     /// </summary>
     [DisplayName("StopMotorsPayload")]
-    [Description("Stops the motors selected in the bit-mask immediately.")]
+    [Description("Stops the motors selected in the bit-mask at the next pulse. Also cancels homing and any move queued behind the current one, so nothing starts after the stop.")]
     public partial class CreateStopMotorsPayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(StopMotors);
 
         /// <summary>
-        /// Gets or sets the value for the StopMotors register. Stops the motors selected in the bit-mask
-        /// immediately.
+        /// Gets or sets the value for the StopMotors register. Stops the motors selected in the bit-mask at
+        /// the next pulse. Also cancels homing and any move queued behind the current one, so nothing
+        /// starts after the stop.
         /// </summary>
-        [Description("Stops the motors selected in the bit-mask immediately.")]
+        [Description("Stops the motors selected in the bit-mask at the next pulse. Also cancels homing and any move queued behind the current one, so nothing starts after the stop.")]
         public StepperMotors StopMotors { get; set; }
 
         /// <summary>
@@ -17465,10 +17701,11 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Represents an operator that creates timestamped StopMotors register messages. Stops the motors
-    /// selected in the bit-mask immediately.
+    /// selected in the bit-mask at the next pulse. Also cancels homing and any move queued behind the
+    /// current one, so nothing starts after the stop.
     /// </summary>
     [DisplayName("TimestampedStopMotorsPayload")]
-    [Description("Stops the motors selected in the bit-mask immediately.")]
+    [Description("Stops the motors selected in the bit-mask at the next pulse. Also cancels homing and any move queued behind the current one, so nothing starts after the stop.")]
     public partial class CreateTimestampedStopMotorsPayload : CreateStopMotorsPayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(StopMotors);
@@ -17546,10 +17783,10 @@ namespace Harp.StepperDriver
     /// Represents an operator that creates TriggerQuickMovement register messages. Triggers a quick
     /// movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same
     /// trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget
-    /// (see Motor0Acceleration).
+    /// (see Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses per second.
     /// </summary>
     [DisplayName("TriggerQuickMovementPayload")]
-    [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration).")]
+    [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses per second.")]
     public partial class CreateTriggerQuickMovementPayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(TriggerQuickMovement);
@@ -17558,9 +17795,9 @@ namespace Harp.StepperDriver
         /// Gets or sets the value for the TriggerQuickMovement register. Triggers a quick movement on
         /// motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal
         /// engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see
-        /// Motor0Acceleration).
+        /// Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses per second.
         /// </summary>
-        [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration).")]
+        [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses per second.")]
         public StepperMotors TriggerQuickMovement { get; set; }
 
         /// <summary>
@@ -17587,10 +17824,11 @@ namespace Harp.StepperDriver
     /// Represents an operator that creates timestamped TriggerQuickMovement register messages. Triggers
     /// a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs
     /// the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the
-    /// CPU budget (see Motor0Acceleration).
+    /// CPU budget (see Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses
+    /// per second.
     /// </summary>
     [DisplayName("TimestampedTriggerQuickMovementPayload")]
-    [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration).")]
+    [Description("Triggers a quick movement on motors 1 and/or 2 using the Quick* settings. Since firmware 1.0 this runs the same trapezoidal engine as MoveRelative; the write is refused if the move would exceed the CPU budget (see Motor0Acceleration), or if the nominal or initial speed is above 100000 pulses per second.")]
     public partial class CreateTimestampedTriggerQuickMovementPayload : CreateTriggerQuickMovementPayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(TriggerQuickMovement);
@@ -18807,12 +19045,14 @@ namespace Harp.StepperDriver
 
     /// <summary>
     /// Represents an operator that creates HomingSlowStepInterval register messages. Time between
-    /// pulses, in microseconds, for the final approach to the endstop (default 500). The motor always
-    /// stops within one pulse of the sensor edge, but at speed the carriage leads the step count by up
-    /// to tens of pulses, so a slow final approach is what makes position 0 repeatable.
+    /// pulses, in microseconds, for the final approach to the endstop (default 500). The motor stops
+    /// about 300 us after the sensor edge, so the stop lands within one pulse of the edge at 400 us and
+    /// above, but 3 pulses past it at 100 us (measured; the offset is the same every time). At speed
+    /// the carriage also leads the step count by up to tens of pulses, so a slow final approach is what
+    /// makes position 0 repeatable.
     /// </summary>
     [DisplayName("HomingSlowStepIntervalPayload")]
-    [Description("Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor always stops within one pulse of the sensor edge, but at speed the carriage leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable.")]
+    [Description("Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor stops about 300 us after the sensor edge, so the stop lands within one pulse of the edge at 400 us and above, but 3 pulses past it at 100 us (measured; the offset is the same every time). At speed the carriage also leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable.")]
     public partial class CreateHomingSlowStepIntervalPayload : IRegisterPayload
     {
         Type IRegisterPayload.RegisterType => typeof(HomingSlowStepInterval);
@@ -18873,11 +19113,13 @@ namespace Harp.StepperDriver
     /// <summary>
     /// Represents an operator that creates timestamped HomingSlowStepInterval register messages. Time
     /// between pulses, in microseconds, for the final approach to the endstop (default 500). The motor
-    /// always stops within one pulse of the sensor edge, but at speed the carriage leads the step count
-    /// by up to tens of pulses, so a slow final approach is what makes position 0 repeatable.
+    /// stops about 300 us after the sensor edge, so the stop lands within one pulse of the edge at 400
+    /// us and above, but 3 pulses past it at 100 us (measured; the offset is the same every time). At
+    /// speed the carriage also leads the step count by up to tens of pulses, so a slow final approach
+    /// is what makes position 0 repeatable.
     /// </summary>
     [DisplayName("TimestampedHomingSlowStepIntervalPayload")]
-    [Description("Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor always stops within one pulse of the sensor edge, but at speed the carriage leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable.")]
+    [Description("Time between pulses, in microseconds, for the final approach to the endstop (default 500). The motor stops about 300 us after the sensor edge, so the stop lands within one pulse of the edge at 400 us and above, but 3 pulses past it at 100 us (measured; the offset is the same every time). At speed the carriage also leads the step count by up to tens of pulses, so a slow final approach is what makes position 0 repeatable.")]
     public partial class CreateTimestampedHomingSlowStepIntervalPayload : CreateHomingSlowStepIntervalPayload, ITimestampedRegister
     {
         Type ITimestampedRegister.RegisterType => typeof(HomingSlowStepInterval);
@@ -19065,6 +19307,103 @@ namespace Harp.StepperDriver
         public HarpMessage GetMessage(double timestamp, MessageType messageType)
         {
             return Harp.StepperDriver.HomingBackoff.FromPayload(timestamp, messageType, GetPayload());
+        }
+    }
+
+    /// <summary>
+    /// Represents an operator that creates ResetStatus register messages. Why the device last started,
+    /// kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets
+    /// within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause
+    /// 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes
+    /// EnableDriver again. Positions and homing are lost in any reset, so re-home after one.
+    /// </summary>
+    [DisplayName("ResetStatusPayload")]
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    public partial class CreateResetStatusPayload : IRegisterPayload
+    {
+        Type IRegisterPayload.RegisterType => typeof(ResetStatus);
+
+        /// <summary>
+        /// Gets or sets the value of the Cause payload member. 0 power-on or external reset, 1 requested
+        /// reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a
+        /// core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse
+        /// count; the firmware stopped every motor and reset).
+        /// </summary>
+        [Description("0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse count; the firmware stopped every motor and reset).")]
+        public byte Cause { get; set; }
+
+        /// <summary>
+        /// Gets or sets the value of the FaultCount payload member. Watchdog, halt and motion-check resets
+        /// since power-on (saturates at 255).
+        /// </summary>
+        [Description("Watchdog, halt and motion-check resets since power-on (saturates at 255).")]
+        public byte FaultCount { get; set; }
+
+        /// <summary>
+        /// Gets or sets the value of the Stage payload member. Where the firmware last was before the reset
+        /// (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner
+        /// tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a
+        /// motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no
+        /// move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit.
+        /// </summary>
+        [Description("Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit.")]
+        public byte Stage { get; set; }
+
+        /// <summary>
+        /// Gets or sets the value of the Register payload member. Address of the last register read or
+        /// written before the reset (0 after a power-on or external reset).
+        /// </summary>
+        [Description("Address of the last register read or written before the reset (0 after a power-on or external reset).")]
+        public byte Register { get; set; }
+
+        /// <summary>
+        /// Creates a message payload for the ResetStatus register.
+        /// </summary>
+        /// <returns>The created message payload value.</returns>
+        public ResetStatusPayload GetPayload()
+        {
+            ResetStatusPayload value;
+            value.Cause = Cause;
+            value.FaultCount = FaultCount;
+            value.Stage = Stage;
+            value.Register = Register;
+            return value;
+        }
+
+        /// <summary>
+        /// Creates a message for the ResetStatus register.
+        /// </summary>
+        /// <param name="messageType">Specifies the type of the created message.</param>
+        /// <returns>A new message for the ResetStatus register.</returns>
+        public HarpMessage GetMessage(MessageType messageType)
+        {
+            return Harp.StepperDriver.ResetStatus.FromPayload(messageType, GetPayload());
+        }
+    }
+
+    /// <summary>
+    /// Represents an operator that creates timestamped ResetStatus register messages. Why the device
+    /// last started, kept across resets. The firmware is watched by a watchdog: if it stops running,
+    /// the board resets within milliseconds and every motor stops. After a watchdog, halt or
+    /// motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until
+    /// the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after
+    /// one.
+    /// </summary>
+    [DisplayName("TimestampedResetStatusPayload")]
+    [Description("Why the device last started, kept across resets. The firmware is watched by a watchdog: if it stops running, the board resets within milliseconds and every motor stops. After a watchdog, halt or motion-check reset (Cause 2, 3 or 4) the drivers stay off, even if EnableDriver was saved, until the host writes EnableDriver again. Positions and homing are lost in any reset, so re-home after one.")]
+    public partial class CreateTimestampedResetStatusPayload : CreateResetStatusPayload, ITimestampedRegister
+    {
+        Type ITimestampedRegister.RegisterType => typeof(ResetStatus);
+
+        /// <summary>
+        /// Creates a timestamped message for the ResetStatus register.
+        /// </summary>
+        /// <param name="timestamp">The timestamp of the message, in seconds.</param>
+        /// <param name="messageType">Specifies the type of the created message.</param>
+        /// <returns>A new timestamped message for the ResetStatus register.</returns>
+        public HarpMessage GetMessage(double timestamp, MessageType messageType)
+        {
+            return Harp.StepperDriver.ResetStatus.FromPayload(timestamp, messageType, GetPayload());
         }
     }
 
@@ -19936,6 +20275,78 @@ namespace Harp.StepperDriver
                 "Motor1 = " + Motor1 + ", " +
                 "Motor2 = " + Motor2 + ", " +
                 "Motor3 = " + Motor3 + " " +
+            "}";
+        }
+    }
+
+    /// <summary>
+    /// Represents the ResetStatus payload.
+    /// </summary>
+    public struct ResetStatusPayload
+    {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ResetStatusPayload"/> structure.
+        /// </summary>
+        /// <param name="cause">0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse count; the firmware stopped every motor and reset).</param>
+        /// <param name="faultCount">Watchdog, halt and motion-check resets since power-on (saturates at 255).</param>
+        /// <param name="stage">Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit.</param>
+        /// <param name="register">Address of the last register read or written before the reset (0 after a power-on or external reset).</param>
+        public ResetStatusPayload(
+            byte cause,
+            byte faultCount,
+            byte stage,
+            byte register)
+        {
+            Cause = cause;
+            FaultCount = faultCount;
+            Stage = stage;
+            Register = register;
+        }
+
+        /// <summary>
+        /// 0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2
+        /// watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step
+        /// timer was no longer controlled by its pulse count; the firmware stopped every motor and reset).
+        /// </summary>
+        [Description("0 power-on or external reset, 1 requested reset (ResetDevice, or after a register save), 2 watchdog timeout (the firmware hung), 3 halt (a core time slot overran), 4 motion check (a step timer was no longer controlled by its pulse count; the firmware stopped every motor and reset).")]
+        public byte Cause;
+
+        /// <summary>
+        /// Watchdog, halt and motion-check resets since power-on (saturates at 255).
+        /// </summary>
+        [Description("Watchdog, halt and motion-check resets since power-on (saturates at 255).")]
+        public byte FaultCount;
+
+        /// <summary>
+        /// Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot
+        /// start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler,
+        /// 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check +
+        /// motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse
+        /// counted for 40 ms, 4 past a travel limit.
+        /// </summary>
+        [Description("Where the firmware last was before the reset (0 after a power-on or external reset): 1 slot start, 2 1 ms callback, 3 homing tick, 4 planner tick, 5 slot end, 6 inside a register handler, 7 core code after a register handler. After a motion-check reset (Cause 4) it is 16 x check + motor instead, check 1 a timer running with no move, 2 the pulse count wrapped, 3 no pulse counted for 40 ms, 4 past a travel limit.")]
+        public byte Stage;
+
+        /// <summary>
+        /// Address of the last register read or written before the reset (0 after a power-on or external
+        /// reset).
+        /// </summary>
+        [Description("Address of the last register read or written before the reset (0 after a power-on or external reset).")]
+        public byte Register;
+
+        /// <summary>
+        /// Returns a <see cref="string"/> that represents the ResetStatus payload.
+        /// </summary>
+        /// <returns>
+        /// A <see cref="string"/> that represents the ResetStatus payload.
+        /// </returns>
+        public override string ToString()
+        {
+            return "ResetStatusPayload { " +
+                "Cause = " + Cause + ", " +
+                "FaultCount = " + FaultCount + ", " +
+                "Stage = " + Stage + ", " +
+                "Register = " + Register + " " +
             "}";
         }
     }
