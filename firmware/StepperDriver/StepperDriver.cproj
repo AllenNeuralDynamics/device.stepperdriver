@@ -176,6 +176,9 @@
     <Compile Include="app_ios_and_regs.c">
       <SubType>compile</SubType>
     </Compile>
+    <Compile Include="current_limit.c">
+      <SubType>compile</SubType>
+    </Compile>
     <Compile Include="homing.c">
       <SubType>compile</SubType>
     </Compile>
