@@ -34,10 +34,13 @@ extern uint8_t motors_enabled_mask;   /* app_funcs.c: drivers the host has enabl
 
 uint8_t inputs_previous_read = 0;
 
-/* InputNOpMode stops leave a homing motor alone: homing watches its own edges */
+/* InputNOpMode stops leave a homing motor alone: homing watches its own edges.
+ * Any other motor is cancelled even when idle: a move acknowledged but not yet
+ * launched (held for a staged profile, a pending jog, a queued follow-on) would
+ * otherwise start after the stop edge. */
 static void stop_unless_homing(uint8_t motor)
 {
-	if (!homing_is_active(motor) && motor_is_moving(motor)) axis_cancel(motor);
+	if (!homing_is_active(motor)) axis_cancel(motor);
 }
 
 /************************************************************************/ 

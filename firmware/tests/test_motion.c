@@ -872,6 +872,57 @@ static void test_jog_set_admitted(void)
 	CHECK(motion_jog_set_cost(1, 7) == 7, "idle motor: the jog's own cost");
 }
 
+/* The pulse interrupt preempting motion_request between its read of remaining and
+ * its update (PR 1 review). The hook fires pulses on the Nth atomic block entered;
+ * in motion_request the first is read_remaining, the second the update. */
+static int hook_count, hook_at, hook_pulses;
+static void hook_fire(void)
+{
+	if (++hook_count != hook_at) return;
+	sim_atomic_hook = 0;
+	for (int k = 0; k < hook_pulses && sim[0].running; k++)
+		sim_advance(sim[0].next_pulse_t - sim_time + 1e-9);
+}
+static void hook_arm(int at, int pulses) { hook_count = 0; hook_at = at; hook_pulses = pulses; sim_atomic_hook = hook_fire; }
+static void advance_until_remaining(uint32_t r)
+{
+	for (int n = 0; n < 2000000 && motion[0].remaining > r; n++) sim_advance(0.00001);
+}
+
+static void test_request_preempted(void)
+{
+	printf("pulse interrupt inside motion_request\n");
+	/* same direction: the last pulse goes out between the read and the add */
+	reset_all();
+	motion_set_profile_us(0, 2000, 2000, 100000);
+	motion_request(0, 20);
+	advance_until_remaining(1);
+	CHECK(motion[0].remaining == 1 && sim[0].running, "one pulse left");
+	hook_arm(2, 1);
+	int32_t left = motion_request(0, 10);
+	CHECK(left == 10, "follow-on kept for the next call: returned %d", left);
+	sim_run_ms(1);
+	CHECK(motion_request(0, left) == 0, "follow-on launched on the retry");
+	run_until_idle(0, 5000);
+	CHECK(sim[0].hw_position == 30 && pos[0] == 30, "follow-on made: hw %d, position %d (expected 30)", sim[0].hw_position, pos[0]);
+
+	/* reversal near the end: a pulse between the read and the cut must not wrap remaining */
+	for (int pulses = 1; pulses <= 2; pulses++) {
+		reset_all();
+		motion_set_profile_us(0, 2000, 2000, 100000);
+		motion_request(0, 20);
+		advance_until_remaining(2);
+		CHECK(motion[0].remaining == 2 && sim[0].running, "two pulses left");
+		hook_arm(2, pulses);
+		int32_t ret = motion_request(0, -50);
+		for (int ms = 0; ms < 200 && ret != 0; ms++) { sim_run_ms(1); ret = motion_request(0, ret); }
+		run_until_idle(0, 5000);
+		CHECK(ret == 0 && sim[0].hw_position == -30 && pos[0] == -30 && motion[0].remaining <= motion[0].total,
+		      "reversal with %d pulse(s) in the window: hw %d, position %d, remaining %u (expected -30)",
+		      pulses, sim[0].hw_position, pos[0], motion[0].remaining);
+	}
+}
+
 int main(void)
 {
 	test_fast_helpers();
@@ -880,6 +931,7 @@ int main(void)
 	test_jog_set_admitted();
 	test_pending_jog_admission();
 	test_request_after_last_pulse();
+	test_request_preempted();
 	test_exact_counts();
 	test_trapezoid_shape();
 	test_limits();

@@ -118,3 +118,5 @@ void sim_run_ms(uint32_t n)
 {
 	for (uint32_t k = 0; k < n; k++) { sim_advance(0.001); homing_tick_1ms(); motion_tick_1ms(); }
 }
+
+void (*sim_atomic_hook)(void);

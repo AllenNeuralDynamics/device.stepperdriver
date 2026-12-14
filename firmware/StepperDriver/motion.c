@@ -651,9 +651,14 @@ int32_t motion_request(uint8_t i, int32_t steps)
 		uint32_t add = n;
 		if ((int32_t)r + (int32_t)add > room) add = (uint32_t)(room - (int32_t)r);
 		if (add == 0) return 0;
+		bool extended = false;
 		MOTION_ATOMIC() {
-			m->remaining += add;
+			/* The pulse interrupt may have sent the last pulse since r was read: the
+			 * timer is then off and added steps would never run. Keep the request
+			 * instead; the next call closes the move and launches it afresh. */
+			if (!m->stopped) { m->remaining += add; extended = true; }
 		}
+		if (!extended) return steps;
 		m->total += add;
 		if (m->decel) {    /* re-evaluate deceleration against the new distance */
 			m->decel = 0;
@@ -665,11 +670,19 @@ int32_t motion_request(uint8_t i, int32_t steps)
 	/* Opposite direction: shorten the current move, never below the stopping distance. */
 	uint32_t d_stop = (uint32_t)(stop_distance(m) + 1.0f);
 	if (r <= d_stop) return steps;                 /* already stopping: re-issue later */
-	uint32_t can_cut = r - d_stop;
-	uint32_t cut = n < can_cut ? n : can_cut;
+	uint32_t cut = 0;
 	MOTION_ATOMIC() {
-		m->remaining -= cut;
+		/* Cut from the live count, not r: pulses sent since r was read (stop_distance
+		 * takes tens of us) would otherwise let the cut wrap remaining below zero,
+		 * and the timer would run on for 2^32 pulses. */
+		uint32_t rn = m->remaining;
+		if (!m->stopped && rn > d_stop) {
+			cut = rn - d_stop;
+			if (n < cut) cut = n;
+			m->remaining = rn - cut;
+		}
 	}
+	if (cut == 0) return steps;                    /* stopping or stopped meanwhile: re-issue later */
 	m->total -= cut;
 	if (cut == n) return 0;
 	return steps > 0 ? steps - (int32_t)cut : steps + (int32_t)cut;
